@@ -4,15 +4,22 @@ import { create } from "zustand";
 import { persist } from "zustand/middleware";
 
 export type Lang = "en" | "hi";
+export type FontSize = "normal" | "large" | "xlarge";
 
 type SevaState = {
   lang: Lang;
   voiceMode: boolean;
+  fontSize: FontSize;
+  highContrast: boolean;
   sessionId: string;
   setLang: (l: Lang) => void;
   toggleLang: () => void;
   setVoiceMode: (v: boolean) => void;
   toggleVoice: () => void;
+  setFontSize: (f: FontSize) => void;
+  cycleFontSize: () => void;
+  setHighContrast: (v: boolean) => void;
+  toggleHighContrast: () => void;
   ensureSession: () => string;
 };
 
@@ -31,11 +38,22 @@ export const useSeva = create<SevaState>()(
     (set, get) => ({
       lang: "en",
       voiceMode: false,
+      fontSize: "normal",
+      highContrast: false,
       sessionId: genSession(),
       setLang: (l) => set({ lang: l }),
       toggleLang: () => set((s) => ({ lang: s.lang === "en" ? "hi" : "en" })),
       setVoiceMode: (v) => set({ voiceMode: v }),
       toggleVoice: () => set((s) => ({ voiceMode: !s.voiceMode })),
+      setFontSize: (f) => set({ fontSize: f }),
+      cycleFontSize: () =>
+        set((s) => {
+          const next: FontSize =
+            s.fontSize === "normal" ? "large" : s.fontSize === "large" ? "xlarge" : "normal";
+          return { fontSize: next };
+        }),
+      setHighContrast: (v) => set({ highContrast: v }),
+      toggleHighContrast: () => set((s) => ({ highContrast: !s.highContrast })),
       ensureSession: () => {
         const s = get().sessionId;
         return s || genSession();

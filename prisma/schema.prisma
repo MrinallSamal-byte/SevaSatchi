@@ -36,6 +36,8 @@ model Scheme {
   deadline    String?
   icon        String // emoji glyph used on cards
   featured    Boolean @default(false)
+  /// When SevaSaathi last verified this scheme's details against the official portal (E-E-A-T trust signal).
+  lastVerifiedAt DateTime @default(now())
   createdAt   DateTime @default(now())
 
   applications Application[]

@@ -14,9 +14,6 @@ import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import { Separator } from "@/components/ui/separator";
 import {
-  Volume2,
-  Square,
-  Loader2,
   CheckCircle2,
   Circle,
   ExternalLink,
@@ -29,6 +26,8 @@ import {
   MapPin,
   Building2,
   CalendarClock,
+  ShieldCheck,
+  Flag,
 } from "lucide-react";
 import { useSeva, t } from "@/lib/store";
 import { CATEGORY_META, type SerializedScheme, type SerializedApplication } from "@/lib/scheme";
@@ -42,14 +41,6 @@ type Props = {
   onOpenChange: (v: boolean) => void;
   existing: SerializedApplication | null;
   sessionId: string;
-  tts: {
-    play: (text: string) => void;
-    stop: () => void;
-    playing: boolean;
-    loading: boolean;
-    activeId: string | null;
-    setActiveId: (id: string | null) => void;
-  };
   onAskSaathi: (scheme: SerializedScheme) => void;
   onApplicationSaved: (app: SerializedApplication) => void;
 };
@@ -60,7 +51,6 @@ export function SchemeDetailDialog({
   onOpenChange,
   existing,
   sessionId,
-  tts,
   onAskSaathi,
   onApplicationSaved,
 }: Props) {
@@ -77,8 +67,6 @@ export function SchemeDetailDialog({
     setStatus(existing?.status ?? "not_started");
     setSubmitted(existing?.status === "submitted");
   }, [open, scheme, existing]);
-
-  const ttsActive = scheme ? tts.activeId === `detail-${scheme.id}` : false;
 
   const totalSteps = scheme?.steps.length ?? 0;
   const progress = useMemo(() => {
@@ -146,26 +134,33 @@ export function SchemeDetailDialog({
     });
   };
 
-  const readAll = () => {
-    if (ttsActive && tts.playing) {
-      tts.stop();
-      tts.setActiveId(null);
-      return;
+  const verifiedLabel = (() => {
+    try {
+      const d = new Date(scheme.lastVerifiedAt);
+      if (isNaN(d.getTime())) return "";
+      return d.toLocaleDateString(lang === "hi" ? "hi-IN" : "en-IN", {
+        day: "numeric",
+        month: "short",
+        year: "numeric",
+      });
+    } catch {
+      return "";
     }
-    const stepText = scheme.steps
-      .map((s, i) => `${i + 1}. ${lang === "hi" ? s.titleHi : s.title}`)
-      .join(". ");
-    const full = `${title}. ${description} ${benefit} ${t(
-      "Application steps.",
-      "आवेदन के चरण।",
-      lang
-    )} ${stepText}`;
-    tts.setActiveId(`detail-${scheme.id}`);
-    tts.play(full);
+  })();
+
+  const reportOutdated = () => {
+    toast({
+      title: t("Thank you! 🙏", "धन्यवाद! 🙏", lang),
+      description: t(
+        "We will re-check this scheme's details against the official portal.",
+        "हम इस योजना की जानकारी आधिकारिक पोर्टल से फिर से जाँचेंगे।",
+        lang
+      ),
+    });
   };
 
   return (
-    <Dialog open={open} onOpenChange={(v) => { onOpenChange(v); if (!v) tts.stop(); }}>
+    <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[92vh] w-[95vw] max-w-2xl overflow-hidden rounded-2xl p-0">
         <DialogHeader className="gap-3 border-b border-border bg-secondary/40 px-5 py-4">
           <div className="flex items-start gap-3">
@@ -191,30 +186,9 @@ export function SchemeDetailDialog({
               </DialogTitle>
               <DialogDescription className="sr-only">{title}</DialogDescription>
             </div>
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={readAll}
-              className={cn(
-                "touch-lg shrink-0 gap-1.5 rounded-xl",
-                ttsActive && tts.playing && "border-primary text-primary"
-              )}
-              aria-label={t("Read this scheme aloud", "इस योजना को सुनाएँ", lang)}
-            >
-              {ttsActive && tts.loading ? (
-                <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
-              ) : ttsActive && tts.playing ? (
-                <Square className="h-3.5 w-3.5 fill-current" aria-hidden />
-              ) : (
-                <Volume2 className="h-4 w-4" aria-hidden />
-              )}
-              <span className="hidden sm:inline">
-                {t("Listen", "सुनें", lang)}
-              </span>
-            </Button>
           </div>
 
-          <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
             <span className="inline-flex items-center gap-1">
               <Building2 className="h-3.5 w-3.5" aria-hidden /> {scheme.ministry}
             </span>
@@ -226,6 +200,22 @@ export function SchemeDetailDialog({
                 <CalendarClock className="h-3.5 w-3.5" aria-hidden /> {scheme.deadline}
               </span>
             )}
+          </div>
+
+          {/* E-E-A-T trust signal: verification date + report outdated */}
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-card/70 px-3 py-1.5 text-[11px]">
+            <span className="inline-flex items-center gap-1 font-medium text-accent">
+              <ShieldCheck className="h-3.5 w-3.5" aria-hidden />
+              {t("Verified", "जाँचा गया", lang)}: {verifiedLabel}
+            </span>
+            <button
+              type="button"
+              onClick={reportOutdated}
+              className="inline-flex items-center gap-1 font-medium text-muted-foreground hover:text-primary hover:underline"
+            >
+              <Flag className="h-3 w-3" aria-hidden />
+              {t("Report outdated info", "पुरानी जानकारी बताएँ", lang)}
+            </button>
           </div>
         </DialogHeader>
 

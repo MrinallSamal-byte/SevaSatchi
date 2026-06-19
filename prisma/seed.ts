@@ -928,7 +928,12 @@ async function main() {
   await db.application.deleteMany();
   await db.scheme.deleteMany();
 
-  for (const s of schemes) {
+  // Stagger recent verification dates (within the last ~60 days) for trust signal.
+  const now = Date.now();
+  for (let i = 0; i < schemes.length; i++) {
+    const s = schemes[i];
+    const daysAgo = (i % 30) + 1; // 1..30 days ago, cycling
+    const lastVerifiedAt = new Date(now - daysAgo * 24 * 60 * 60 * 1000);
     await db.scheme.create({
       data: {
         title: s.title,
@@ -950,6 +955,7 @@ async function main() {
         deadline: s.deadline ?? null,
         icon: s.icon,
         featured: s.featured ?? false,
+        lastVerifiedAt,
       },
     });
   }

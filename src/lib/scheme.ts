@@ -29,6 +29,7 @@ export type SerializedScheme = {
   deadline: string | null;
   icon: string;
   featured: boolean;
+  lastVerifiedAt: string; // ISO date string
 };
 
 export type SerializedApplication = {
@@ -76,6 +77,7 @@ export function serializeScheme(s: Scheme): SerializedScheme {
     deadline: s.deadline,
     icon: s.icon,
     featured: s.featured,
+    lastVerifiedAt: s.lastVerifiedAt.toISOString(),
   };
 }
 

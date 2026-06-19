@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { rateLimit } from "@/lib/rate-limit";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -10,6 +11,15 @@ export const maxDuration = 60;
  */
 export async function POST(req: NextRequest) {
   try {
+    // Rate limit: 30 TTS generations/hour per IP (audio is expensive).
+    const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "anonymous";
+    if (!rateLimit(`tts:${ip}`, 30, 60 * 60 * 1000)) {
+      return NextResponse.json(
+        { success: false, error: "Too many audio requests. Please wait a little." },
+        { status: 429 }
+      );
+    }
+
     const body = await req.json();
     const rawText = String(body.text ?? "").trim();
     if (!rawText) {

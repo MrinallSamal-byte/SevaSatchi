@@ -1,0 +1,40 @@
+{
+  "name": "SevaSaathi — Sarkari Yojana, Scholarship & Job Help",
+  "short_name": "SevaSaathi",
+  "description": "Find government scholarships, welfare schemes and job-support schemes in India, and apply step-by-step. Works on low-end phones and slow networks. Hindi & English.",
+  "lang": "en",
+  "dir": "ltr",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#fff8ed",
+  "theme_color": "#d97706",
+  "categories": ["education", "government", "utilities", "social"],
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Browse Schemes",
+      "short_name": "Schemes",
+      "url": "/#scheme-list"
+    },
+    {
+      "name": "My Applications",
+      "short_name": "My Apps",
+      "url": "/#my-applications"
+    }
+  ]
+}

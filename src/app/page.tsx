@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import dynamic from "next/dynamic";
 import {
   Search,
   Loader2,
@@ -21,12 +22,22 @@ import type { SerializedScheme, SerializedApplication } from "@/lib/scheme";
 import { Header } from "@/components/sevasaathi/header";
 import { SchemeCard } from "@/components/sevasaathi/scheme-card";
 import { SchemeDetailDialog } from "@/components/sevasaathi/scheme-detail-dialog";
-import { AssistantWidget } from "@/components/sevasaathi/assistant-widget";
+import { EligibilityWizard } from "@/components/sevasaathi/eligibility-wizard";
 import { MyApplications } from "@/components/sevasaathi/my-applications";
-import { SearchPanel } from "@/components/sevasaathi/search-panel";
+import { PrivacyNotice } from "@/components/sevasaathi/privacy-notice";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
+
+// Lazy-load below-the-fold, JS-heavy widgets to keep first paint fast on 2G.
+const AssistantWidget = dynamic(
+  () => import("@/components/sevasaathi/assistant-widget").then((m) => m.AssistantWidget),
+  { ssr: false }
+);
+const SearchPanel = dynamic(
+  () => import("@/components/sevasaathi/search-panel").then((m) => m.SearchPanel),
+  { ssr: false, loading: () => null }
+);
 
 type Profile = {
   id: string;
@@ -311,6 +322,13 @@ export default function Home() {
           </div>
         </section>
 
+        {/* Eligibility-checker wizard — primary discovery path for low-literacy users */}
+        <EligibilityWizard
+          schemes={schemes}
+          loading={schemesLoading}
+          onOpen={openScheme}
+        />
+
         {/* Featured strip */}
         {featured.length > 0 && (
           <section className="mx-auto w-full max-w-6xl px-4 py-6">
@@ -519,10 +537,6 @@ export default function Home() {
         open={assistantOpen}
         onOpenChange={setAssistantOpen}
         contextScheme={assistantScheme}
-        ttsPlay={tts.play}
-        ttsStop={tts.stop}
-        ttsPlaying={tts.playing}
-        ttsLoading={tts.loading}
       />
 
       {/* Scheme detail dialog */}
@@ -532,10 +546,12 @@ export default function Home() {
         onOpenChange={setDialogOpen}
         existing={existingApp}
         sessionId={sessionId}
-        tts={ttsApi}
         onAskSaathi={onAskSaathi}
         onApplicationSaved={onAppSaved}
       />
+
+      {/* Privacy notice (DPDP-style, shows once) */}
+      <PrivacyNotice />
     </div>
   );
 }
