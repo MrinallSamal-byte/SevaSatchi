@@ -1,0 +1,60 @@
+// SevaSaathi — civic-help platform for India
+// SQLite datasource. Complex/list fields stored as JSON strings
+// (Prisma SQLite cannot use native scalar lists).
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+/// A government scholarship / welfare scheme / job-support opportunity.
+model Scheme {
+  id            String   @id @default(cuid())
+  title         String
+  titleHi       String?
+  category      String // scholarship | welfare | job
+  ministry      String
+  state         String // "All India" or a state name
+  audience      String // e.g. "SC/ST students", "Unorganised workers"
+  description   String
+  descriptionHi String?
+  benefit       String
+  benefitHi     String?
+  benefitAmount String? // human readable e.g. "Up to ₹20,000/year"
+  /// JSON array of eligibility strings
+  eligibility String
+  /// JSON array of required document strings
+  documents   String
+  /// JSON array of { title, titleHi, description, descriptionHi } application steps
+  steps       String
+  portalUrl   String
+  portalName  String
+  deadline    String?
+  icon        String // emoji glyph used on cards
+  featured    Boolean @default(false)
+  createdAt   DateTime @default(now())
+
+  applications Application[]
+}
+
+/// A user's in-progress application for a scheme (keyed by browser session).
+model Application {
+  id             String   @id @default(cuid())
+  sessionId      String
+  schemeId       String
+  scheme         Scheme   @relation(fields: [schemeId], references: [id], onDelete: Cascade)
+  currentStep    Int      @default(0)
+  /// JSON array of completed step indices
+  completedSteps String   @default("[]")
+  status         String   @default("not_started") // not_started | in_progress | submitted
+  applicantName  String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@unique([sessionId, schemeId])
+  @@index([sessionId])
+}
