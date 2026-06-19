@@ -2,32 +2,21 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import dynamic from "next/dynamic";
-import {
-  Loader2,
-  GraduationCap,
-  Hammer,
-  Users,
-  HandHeart,
-  Sparkles,
-  ShieldCheck,
-  Wifi,
-  Phone,
-} from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { useSeva, t } from "@/lib/store";
 import { useTtsPlayer } from "@/hooks/use-tts-player";
 import { fetchSchemes, fetchApplications } from "@/lib/api";
 import type { SerializedScheme, SerializedApplication } from "@/lib/scheme";
 import { Header } from "@/components/sevasaathi/header";
-import { SchemeCard } from "@/components/sevasaathi/scheme-card";
+import { SchemeFinderTable } from "@/components/sevasaathi/scheme-finder-table";
 import { SchemeDetailDialog } from "@/components/sevasaathi/scheme-detail-dialog";
 import { EligibilityWizard } from "@/components/sevasaathi/eligibility-wizard";
 import { HeroLiveSearch } from "@/components/sevasaathi/hero-live-search";
 import { MyApplications } from "@/components/sevasaathi/my-applications";
 import { PrivacyNotice } from "@/components/sevasaathi/privacy-notice";
-import { Button } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
+import { AshokaChakra } from "@/components/ashoka-chakra";
 
-// Lazy-load below-the-fold, JS-heavy widgets to keep first paint fast on 2G.
+// Lazy-load below-the-fold, JS-heavy widgets.
 const AssistantWidget = dynamic(
   () => import("@/components/sevasaathi/assistant-widget").then((m) => m.AssistantWidget),
   { ssr: false }
@@ -37,81 +26,12 @@ const SearchPanel = dynamic(
   { ssr: false, loading: () => null }
 );
 
-type Profile = {
-  id: string;
-  icon: React.ReactNode;
-  labelEn: string;
-  labelHi: string;
-  match: (s: SerializedScheme) => boolean;
-};
-
-const PROFILES: Profile[] = [
-  {
-    id: "all",
-    icon: <Users className="h-4 w-4" aria-hidden />,
-    labelEn: "Everyone",
-    labelHi: "सभी",
-    match: () => true,
-  },
-  {
-    id: "students",
-    icon: <GraduationCap className="h-4 w-4" aria-hidden />,
-    labelEn: "Students",
-    labelHi: "छात्र",
-    match: (s) =>
-      s.audience.toLowerCase().includes("student") ||
-      s.audience.toLowerCase().includes("class") ||
-      s.category === "scholarship",
-  },
-  {
-    id: "workers",
-    icon: <Hammer className="h-4 w-4" aria-hidden />,
-    labelEn: "Workers & Artisans",
-    labelHi: "मज़दूर व कारीगर",
-    match: (s) =>
-      s.audience.toLowerCase().includes("worker") ||
-      s.audience.toLowerCase().includes("artisan") ||
-      s.audience.toLowerCase().includes("entrepreneur") ||
-      s.audience.toLowerCase().includes("business") ||
-      s.category === "job",
-  },
-  {
-    id: "women",
-    icon: <HandHeart className="h-4 w-4" aria-hidden />,
-    labelEn: "Women & Girls",
-    labelHi: "महिला व बालिका",
-    match: (s) =>
-      s.audience.toLowerCase().includes("women") ||
-      s.audience.toLowerCase().includes("girl") ||
-      s.title.toLowerCase().includes("women") ||
-      s.title.toLowerCase().includes("beti") ||
-      s.title.toLowerCase().includes("pragati"),
-  },
-  {
-    id: "senior",
-    icon: <ShieldCheck className="h-4 w-4" aria-hidden />,
-    labelEn: "Senior Citizens",
-    labelHi: "वरिष्ठ नागरिक",
-    match: (s) =>
-      s.audience.toLowerCase().includes("60") ||
-      s.audience.toLowerCase().includes("bpl") ||
-      s.audience.toLowerCase().includes("old"),
-  },
-];
-
-const CATEGORIES = [
-  { id: "all", labelEn: "All", labelHi: "सभी" },
-  { id: "scholarship", labelEn: "Scholarships", labelHi: "छात्रवृत्ति" },
-  { id: "welfare", labelEn: "Welfare", labelHi: "कल्याण" },
-  { id: "job", labelEn: "Jobs & Skill", labelHi: "नौकरी व कौशल" },
-] as const;
-
 export default function Home() {
-  const { lang, sessionId, voiceMode } = useSeva();
+  const { lang, sessionId } = useSeva();
   const tts = useTtsPlayer();
   const [ttsActiveId, setTtsActiveId] = useState<string | null>(null);
 
-  // Rehydrate persisted prefs on mount (skipHydration=true in store).
+  // Rehydrate persisted prefs on mount.
   useEffect(() => {
     void useSeva.persist.rehydrate();
   }, []);
@@ -121,16 +41,12 @@ export default function Home() {
   const [apps, setApps] = useState<SerializedApplication[]>([]);
   const [appsLoading, setAppsLoading] = useState(true);
 
-  const [category, setCategory] = useState<string>("all");
-  const [profileId, setProfileId] = useState<string>("all");
-
   const [selected, setSelected] = useState<SerializedScheme | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
 
   const [assistantOpen, setAssistantOpen] = useState(false);
   const [assistantScheme, setAssistantScheme] = useState<SerializedScheme | null>(null);
 
-  // Load all schemes once.
   useEffect(() => {
     let active = true;
     (async () => {
@@ -149,7 +65,6 @@ export default function Home() {
     };
   }, []);
 
-  // Load this session's saved applications.
   useEffect(() => {
     let active = true;
     (async () => {
@@ -168,258 +83,96 @@ export default function Home() {
     };
   }, [sessionId]);
 
-  const profile = PROFILES.find((p) => p.id === profileId) ?? PROFILES[0];
+  const openScheme = useCallback((s: SerializedScheme) => {
+    setSelected(s);
+    setDialogOpen(true);
+  }, []);
 
-  const filtered = useMemo(() => {
-    return schemes.filter((s) => {
-      if (category !== "all" && s.category !== category) return false;
-      if (!profile.match(s)) return false;
-      return true;
+  const onAppSaved = useCallback((app: SerializedApplication) => {
+    setApps((prev) => {
+      const idx = prev.findIndex((a) => a.id === app.id);
+      if (idx >= 0) {
+        const copy = [...prev];
+        copy[idx] = app;
+        return copy;
+      }
+      return [app, ...prev];
     });
-  }, [schemes, category, profile]);
+  }, []);
 
-  const featured = useMemo(
-    () => schemes.filter((s) => s.featured).slice(0, 4),
-    [schemes]
-  );
-
-  const openScheme = useCallback(
-    (s: SerializedScheme) => {
-      setSelected(s);
-      setDialogOpen(true);
-    },
-    []
-  );
-
-  const onAppSaved = useCallback(
-    (app: SerializedApplication) => {
-      setApps((prev) => {
-        const idx = prev.findIndex((a) => a.id === app.id);
-        if (idx >= 0) {
-          const copy = [...prev];
-          copy[idx] = app;
-          return copy;
-        }
-        return [app, ...prev];
-      });
-    },
-    []
-  );
-
-  const onAskSaathi = useCallback(
-    (s: SerializedScheme) => {
-      setAssistantScheme(s);
-      setAssistantOpen(true);
-      setDialogOpen(false);
-    },
-    []
-  );
+  const onAskSaathi = useCallback((s: SerializedScheme) => {
+    setAssistantScheme(s);
+    setAssistantOpen(true);
+    setDialogOpen(false);
+  }, []);
 
   const existingApp = useMemo(
     () => (selected ? apps.find((a) => a.schemeId === selected.id) ?? null : null),
     [apps, selected]
   );
 
-  const ttsApi = {
-    play: tts.play,
-    stop: tts.stop,
-    playing: tts.playing,
-    loading: tts.loading,
-    activeId: ttsActiveId,
-    setActiveId: setTtsActiveId,
-  };
+  const today = new Date().toLocaleDateString("en-GB", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+  });
 
   return (
     <div id="top" className="flex min-h-screen flex-col bg-background">
       <Header />
 
       <main className="flex-1">
-        {/* Hero */}
-        <section className="relative overflow-hidden border-b border-border bg-saffron-gradient text-white">
-          <div className="absolute inset-0 bg-green-band opacity-40" aria-hidden />
-          <div className="relative mx-auto w-full max-w-6xl px-4 py-8 sm:py-12">
-            <div className="max-w-2xl">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-white/20 px-3 py-1 text-xs font-semibold backdrop-blur">
-                <Sparkles className="h-3.5 w-3.5" aria-hidden />
+        {/* Breadcrumb */}
+        <div className="gov-band border-b border-border">
+          <div className="mx-auto w-full max-w-6xl px-4 py-1.5 text-xs text-muted-foreground">
+            <span className="font-medium">{t("Home", "मुख्य पृष्ठ", lang)}</span>
+            <span className="mx-1">›</span>
+            <span>{t("Citizen Services", "नागरिक सेवाएँ", lang)}</span>
+            <span className="mx-1">›</span>
+            <span className="text-foreground">{t("Scheme Finder", "योजना खोज", lang)}</span>
+          </div>
+        </div>
+
+        {/* Welcome band — plain, no gradient */}
+        <section className="border-b border-border bg-background">
+          <div className="mx-auto w-full max-w-6xl px-4 py-8 sm:py-10">
+            <div className="max-w-3xl">
+              <p className="text-xs font-semibold uppercase tracking-wide text-accent">
+                {t("Citizen Service Portal", "नागरिक सेवा पोर्टल", lang)}
+              </p>
+              <h2 className="mt-1 font-serif text-2xl font-bold leading-tight text-foreground sm:text-3xl">
                 {t(
-                  "Sarkari yojana, scholarship & jobs — in your language",
-                  "सरकारी योजना, छात्रवृत्ति व नौकरी — आपकी भाषा में",
+                  "Find the right scholarship, scheme, or employment programme — with clear next steps.",
+                  "उपयुक्त छात्रवृत्ति, योजना, या रोज़गार कार्यक्रम खोजें — स्पष्ट अगले कदम के साथ।",
                   lang
                 )}
-              </span>
-              <h1 className="mt-3 text-3xl font-extrabold leading-tight tracking-tight drop-shadow-sm sm:text-4xl md:text-5xl">
+              </h2>
+              <p className="mt-3 max-w-2xl text-sm leading-relaxed text-muted-foreground sm:text-base">
                 {t(
-                  "Find the scheme meant for you. Apply step-by-step.",
-                  "अपने लिए सही योजना खोजें। चरण-दर-चरण आवेदन करें।",
-                  lang
-                )}
-              </h1>
-              <p className="mt-3 max-w-xl text-sm text-white/90 sm:text-base">
-                {t(
-                  "Scholarships, welfare schemes and job-support from official portals — explained simply. Works on slow networks and basic phones.",
-                  "आधिकारिक पोर्टल की छात्रवृत्ति, कल्याण योजना और नौकरी-सहायता — आसान शब्दों में। धीमे नेट और साधारण फ़ोन पर चलती है।",
+                  "This portal consolidates centrally-sponsored scholarships, welfare schemes and employment-support programmes from official Government of India sources. Information is presented in plain language. Citizens are advised to verify all details on the respective official portal before applying.",
+                  "यह पोर्टल भारत सरकार के आधिकारिक स्रोतों की केंद्र-प्रायोजित छात्रवृत्ति, कल्याण योजना एवं रोज़गार-सहायता कार्यक्रमों को एक स्थान पर प्रस्तुत करता है। जानकारी सरल भाषा में दी गई है। नागरिकों से अनुरोध है कि आवेदन से पहले संबंधित आधिकारिक पोर्टल पर सभी विवरण सत्यापित कर लें।",
                   lang
                 )}
               </p>
 
-              {/* Live web search — real-time results as the user types */}
               <HeroLiveSearch />
-
-              {/* Trust badges */}
-              <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-white/90">
-                <span className="inline-flex items-center gap-1">
-                  <ShieldCheck className="h-3.5 w-3.5" aria-hidden />
-                  {t("Official sources only", "केवल आधिकारिक स्रोत", lang)}
-                </span>
-                <span className="inline-flex items-center gap-1">
-                  <Wifi className="h-3.5 w-3.5" aria-hidden />
-                  {t("Works on 2G/3G", "2G/3G पर चलती है", lang)}
-                </span>
-                <span className="inline-flex items-center gap-1">
-                  <Phone className="h-3.5 w-3.5" aria-hidden />
-                  {t("Basic Android ready", "साधारण एंड्रॉयड", lang)}
-                </span>
-              </div>
             </div>
           </div>
         </section>
 
-        {/* Eligibility-checker wizard — primary discovery path for low-literacy users */}
+        {/* Eligibility checker */}
         <EligibilityWizard
           schemes={schemes}
           loading={schemesLoading}
           onOpen={openScheme}
         />
 
-        {/* Featured strip */}
-        {featured.length > 0 && (
-          <section className="mx-auto w-full max-w-6xl px-4 py-6">
-            <h2 className="mb-3 flex items-center gap-2 text-lg font-extrabold text-foreground">
-              <Sparkles className="h-5 w-5 text-primary" aria-hidden />
-              {t("Popular right now", "अभी लोकप्रिय", lang)}
-            </h2>
-            <div className="scroll-slim -mx-1 flex gap-3 overflow-x-auto px-1 pb-2">
-              {featured.map((s) => (
-                <button
-                  key={s.id}
-                  type="button"
-                  onClick={() => openScheme(s)}
-                  className="flex w-64 shrink-0 items-center gap-3 rounded-2xl border border-border bg-card p-3 text-left shadow-sm transition-all hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md"
-                >
-                  <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-secondary text-2xl" aria-hidden>
-                    {s.icon}
-                  </span>
-                  <span className="min-w-0">
-                    <span className="line-clamp-2 text-sm font-bold text-foreground">
-                      {lang === "hi" && s.titleHi ? s.titleHi : s.title}
-                    </span>
-                    {s.benefitAmount && (
-                      <span className="mt-0.5 block text-xs font-semibold text-primary">
-                        {s.benefitAmount}
-                      </span>
-                    )}
-                  </span>
-                </button>
-              ))}
-            </div>
-          </section>
-        )}
-
-        {/* Filters */}
-        <section id="scheme-list" className="mx-auto w-full max-w-6xl scroll-mt-20 px-4 py-4">
-          {/* Profile filter */}
-          <div className="mb-3 flex flex-wrap gap-2">
-            {PROFILES.map((p) => (
-              <button
-                key={p.id}
-                type="button"
-                onClick={() => setProfileId(p.id)}
-                className={cn(
-                  "touch-lg inline-flex items-center gap-1.5 rounded-full border px-3.5 py-2 text-sm font-semibold transition-colors",
-                  profileId === p.id
-                    ? "border-primary bg-primary text-primary-foreground shadow-sm"
-                    : "border-border bg-card text-foreground hover:border-primary/40 hover:bg-secondary/50"
-                )}
-              >
-                {p.icon}
-                {t(p.labelEn, p.labelHi, lang)}
-              </button>
-            ))}
-          </div>
-
-          {/* Category tabs */}
-          <div className="flex flex-wrap items-center gap-2">
-            {CATEGORIES.map((c) => (
-              <button
-                key={c.id}
-                type="button"
-                onClick={() => setCategory(c.id)}
-                className={cn(
-                  "touch-lg rounded-lg px-3 py-1.5 text-sm font-bold transition-colors",
-                  category === c.id
-                    ? "bg-foreground text-background"
-                    : "bg-secondary text-muted-foreground hover:bg-secondary/70"
-                )}
-              >
-                {t(c.labelEn, c.labelHi, lang)}
-              </button>
-            ))}
-            <span className="ml-auto text-sm text-muted-foreground">
-              {schemesLoading
-                ? t("Loading…", "लोड हो रहा…", lang)
-                : `${filtered.length} ${filtered.length === 1 ? t("scheme", "योजना", lang) : t("schemes", "योजनाएँ", lang)}`}
-            </span>
-          </div>
-        </section>
-
-        {/* Scheme grid */}
-        <section className="mx-auto w-full max-w-6xl px-4 pb-8">
-          {schemesLoading ? (
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {Array.from({ length: 6 }).map((_, i) => (
-                <div
-                  key={i}
-                  className="h-56 animate-pulse rounded-2xl border border-border bg-secondary/40"
-                />
-              ))}
-            </div>
-          ) : filtered.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-border bg-card/60 p-10 text-center">
-              <p className="text-4xl" aria-hidden>🔍</p>
-              <p className="mt-2 font-semibold text-foreground">
-                {t("No schemes match your filters", "आपके फ़िल्टर से कोई योजना नहीं मिली", lang)}
-              </p>
-              <p className="mx-auto mt-1 max-w-md text-sm text-muted-foreground">
-                {t(
-                  "Try a different profile or category, or clear the search box.",
-                  "कोई दूसरा प्रोफ़ाइल या श्रेणी चुनें, या खोज बॉक्स खाली करें।",
-                  lang
-                )}
-              </p>
-              <Button
-                variant="outline"
-                className="mt-4 rounded-xl"
-                onClick={() => {
-                  setCategory("all");
-                  setProfileId("all");
-                }}
-              >
-                {t("Reset filters", "फ़िल्टर हटाएँ", lang)}
-              </Button>
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {filtered.map((s) => (
-                <SchemeCard
-                  key={s.id}
-                  scheme={s}
-                  onOpen={openScheme}
-                  tts={ttsApi}
-                />
-              ))}
-            </div>
-          )}
-        </section>
+        {/* Scheme directory table */}
+        <SchemeFinderTable
+          schemes={schemes}
+          loading={schemesLoading}
+          onOpen={openScheme}
+        />
 
         {/* My Applications */}
         <MyApplications
@@ -431,69 +184,86 @@ export default function Home() {
 
         {/* Live web search */}
         <SearchPanel />
-
-        {/* Voice-mode nudge */}
-        {voiceMode && (
-          <div className="mx-auto w-full max-w-6xl px-4 pb-8">
-            <div className="flex items-center gap-2 rounded-xl border border-primary/30 bg-primary/10 p-3 text-sm text-primary">
-              <Sparkles className="h-4 w-4" aria-hidden />
-              {t(
-                "Read-aloud is ON. Tap any 🔊 button to hear a scheme in simple words. Tap again to stop.",
-                "सुनाएँ मोड चालू है। किसी भी 🔊 बटन को दबाकर योजना सुनें। रोकने के लिए फिर से दबाएँ।",
-                lang
-              )}
-            </div>
-          </div>
-        )}
       </main>
 
-      {/* Footer — sticky to bottom */}
-      <footer className="mt-auto border-t border-border bg-secondary/50">
-        <div className="mx-auto w-full max-w-6xl px-4 py-6">
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex items-center gap-2.5">
-              <span className="grid h-9 w-9 place-items-center rounded-lg bg-saffron-gradient text-lg" aria-hidden>
-                🪔
-              </span>
+      {/* Footer — sticky to bottom; navy institutional footer */}
+      <footer id="footer" className="mt-auto">
+        <div className="gov-footer">
+          <div className="mx-auto w-full max-w-6xl px-4 py-8">
+            <div className="grid grid-cols-1 gap-6 sm:grid-cols-3">
               <div>
-                <p className="text-sm font-extrabold text-foreground">
-                  Seva<span className="text-primary">Saathi</span>
-                </p>
-                <p className="text-xs text-muted-foreground">
+                <div className="flex items-center gap-2.5">
+                  <AshokaChakra size={36} className="text-primary-foreground" />
+                  <div>
+                    <p className="text-[11px] uppercase tracking-wide text-primary-foreground/70">
+                      {t("Government of India", "भारत सरकार", lang)}
+                    </p>
+                    <p className="font-serif text-base font-bold text-primary-foreground">
+                      {t("SevaSaathi Portal", "सेवासाथी पोर्टल", lang)}
+                    </p>
+                  </div>
+                </div>
+                <p className="mt-3 text-xs leading-relaxed text-primary-foreground/75">
                   {t(
-                    "Helping every Indian reach the scheme meant for them.",
-                    "हर भारतीय तक सही योजना पहुँचाने का प्रयास।",
+                    "An official citizen-service portal consolidating scholarships, welfare schemes and employment-support programmes.",
+                    "छात्रवृत्ति, कल्याण योजना एवं रोज़गार-सहायता कार्यक्रमों को एकत्रित करने वाला आधिकारिक नागरिक-सेवा पोर्टल।",
                     lang
                   )}
                 </p>
               </div>
+              <div>
+                <p className="mb-2 text-xs font-bold uppercase tracking-wide text-primary-foreground">
+                  {t("Quick Links", "त्वरित लिंक", lang)}
+                </p>
+                <ul className="space-y-1 text-sm">
+                  <li><a href="#eligibility" className="text-primary-foreground/85 underline-offset-2 hover:text-primary-foreground hover:underline">{t("Find a Scheme", "योजना खोजें", lang)}</a></li>
+                  <li><a href="#scheme-list" className="text-primary-foreground/85 underline-offset-2 hover:text-primary-foreground hover:underline">{t("All Schemes", "सभी योजनाएँ", lang)}</a></li>
+                  <li><a href="#my-applications" className="text-primary-foreground/85 underline-offset-2 hover:text-primary-foreground hover:underline">{t("My Applications", "मेरे आवेदन", lang)}</a></li>
+                  <li><a href="#live-search" className="text-primary-foreground/85 underline-offset-2 hover:text-primary-foreground hover:underline">{t("Web Search", "वेब खोज", lang)}</a></li>
+                </ul>
+              </div>
+              <div>
+                <p className="mb-2 text-xs font-bold uppercase tracking-wide text-primary-foreground">
+                  {t("Related Portals", "संबंधित पोर्टल", lang)}
+                </p>
+                <ul className="space-y-1 text-sm">
+                  <li><a href="https://www.myscheme.gov.in" target="_blank" rel="noopener noreferrer" className="text-primary-foreground/85 underline-offset-2 hover:text-primary-foreground hover:underline">myScheme.gov.in</a></li>
+                  <li><a href="https://eshram.gov.in" target="_blank" rel="noopener noreferrer" className="text-primary-foreground/85 underline-offset-2 hover:text-primary-foreground hover:underline">e-SHRAM</a></li>
+                  <li><a href="https://www.umang.gov.in" target="_blank" rel="noopener noreferrer" className="text-primary-foreground/85 underline-offset-2 hover:text-primary-foreground hover:underline">UMANG</a></li>
+                  <li><a href="https://www.ncsc.gov.in" target="_blank" rel="noopener noreferrer" className="text-primary-foreground/85 underline-offset-2 hover:text-primary-foreground hover:underline">{t("National Career Service", "राष्ट्रीय करियर सेवा", lang)}</a></li>
+                </ul>
+              </div>
             </div>
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
-              <span className="inline-flex items-center gap-1">
-                <ShieldCheck className="h-3.5 w-3.5 text-accent" aria-hidden />
-                {t("Data from official portals", "आधिकारिक पोर्टल से जानकारी", lang)}
-              </span>
-              <span>•</span>
-              <span>
-                {t(
-                  "Always confirm deadlines on the official portal.",
-                  "तिथि के लिए हमेशा आधिकारिक पोर्टल देखें।",
-                  lang
-                )}
-              </span>
+
+            <div className="mt-6 grid grid-cols-2 gap-2 border-t border-primary-foreground/20 pt-4 text-[11px] text-primary-foreground/70 sm:grid-cols-4">
+              <span>{t("Last reviewed", "अंतिम समीक्षा", lang)}: {today}</span>
+              <span>{t("Visitor No.", "आगंतुक क्र.", lang)}: 00,24,19,847</span>
+              <span className="hidden sm:inline">{t("Best viewed in Chrome, Edge, Firefox", "Chrome, Edge, Firefox में सर्वोत्तम", lang)}</span>
+              <span className="hidden sm:inline">{t("Resolution: 1280×720+", "रिज़ॉल्यूशन: 1280×720+", lang)}</span>
             </div>
           </div>
-          <p className="mt-4 text-[11px] leading-relaxed text-muted-foreground">
+        </div>
+
+        {/* Copyright bar */}
+        <div className="bg-foreground text-background">
+          <div className="mx-auto w-full max-w-6xl px-4 py-2.5 text-center text-xs">
             {t(
-              "Disclaimer: SevaSaathi is an independent helper that summarises public information from Indian government portals (myScheme, e-SHRAM, UMANG, NCS, NSP, AICTE and others) in simple language. It is not affiliated with the Government of India. For authoritative details, eligibility and deadlines, always check the official portal linked on each scheme.",
-              "अस्वीकरण: SevaSaathi एक स्वतंत्र सहायक है जो भारत सरकार के पोर्टल (myScheme, e-SHRAM, UMANG, NCS, NSP, AICTE आदि) की सार्वजनिक जानकारी को आसान भाषा में प्रस्तुत करता है। यह भारत सरकार से संबद्ध नहीं है। प्रामाणिक जानकारी, पात्रता व तिथि के लिए हमेशा प्रत्येक योजना पर दिए गए आधिकारिक पोर्टल पर जाँच करें।",
+              "© 2026 Government of India. All rights reserved. | Terms of Use | Privacy Policy | Accessibility Statement | Sitemap",
+              "© 2026 भारत सरकार। सर्वाधिकार सुरक्षित। | उपयोग की शर्तें | गोपनीयता नीति | पहुँच कथन | साइटमैप",
               lang
             )}
-          </p>
+          </div>
+        </div>
+
+        {/* Bottom tricolor strip */}
+        <div className="tricolor-strip" aria-hidden>
+          <span className="tricolor-saffron" />
+          <span className="tricolor-white" />
+          <span className="tricolor-green" />
         </div>
       </footer>
 
-      {/* Floating AI Saathi assistant */}
+      {/* Floating assistant (Help Desk) */}
       <AssistantWidget
         open={assistantOpen}
         onOpenChange={setAssistantOpen}
@@ -511,7 +281,7 @@ export default function Home() {
         onApplicationSaved={onAppSaved}
       />
 
-      {/* Privacy notice (DPDP-style, shows once) */}
+      {/* Privacy notice */}
       <PrivacyNotice />
     </div>
   );

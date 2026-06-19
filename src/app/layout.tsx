@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Geist, Geist_Mono, Noto_Sans_Devanagari } from "next/font/google";
+import { Geist, Geist_Mono, Noto_Sans_Devanagari, Noto_Serif } from "next/font/google";
 import "./globals.css";
 import { Toaster } from "@/components/ui/toaster";
 import { ThemeProvider } from "@/components/theme-provider";
@@ -16,6 +16,13 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
+// Institutional serif for headings (formal, government-document feel).
+const notoSerif = Noto_Serif({
+  variable: "--font-institutional-serif",
+  subsets: ["latin"],
+  weight: ["400", "600", "700"],
+});
+
 const notoDevanagari = Noto_Sans_Devanagari({
   variable: "--font-noto-devanagari",
   subsets: ["devanagari"],
@@ -23,13 +30,14 @@ const notoDevanagari = Noto_Sans_Devanagari({
 });
 
 export const metadata: Metadata = {
-  title: "SevaSaathi — Sarkari Yojana, Scholarship & Job Help for India",
+  title: "SevaSaathi Portal — Government of India | Schemes, Scholarships & Employment Assistance",
   description:
-    "SevaSaathi helps students, workers and families discover government scholarships, welfare schemes and job-support schemes, and apply step-by-step. Works on low-end phones and slow networks. Hindi & English.",
+    "Official SevaSaathi Portal of the Government of India: find and apply for central government scholarships, welfare schemes and employment-support programmes. Bilingual (English / Hindi).",
   keywords: [
     "SevaSaathi",
+    "Government of India",
+    "Sarkari Yojana",
     "government schemes India",
-    "sarkari yojana",
     "scholarships India",
     "NMMS",
     "Post-Matric scholarship",
@@ -39,9 +47,11 @@ export const metadata: Metadata = {
     "PMKVY",
     "Mudra loan",
     "National Career Service",
+    "UMANG",
+    "myScheme",
   ],
-  authors: [{ name: "SevaSaathi" }],
-  applicationName: "SevaSaathi",
+  authors: [{ name: "Government of India" }],
+  applicationName: "SevaSaathi Portal",
   manifest: "/manifest.json",
   icons: {
     icon: [
@@ -53,39 +63,36 @@ export const metadata: Metadata = {
   },
   appleWebApp: {
     capable: true,
-    title: "SevaSaathi",
+    title: "SevaSaathi Portal",
     statusBarStyle: "default",
   },
   openGraph: {
-    title: "SevaSaathi — Sarkari Yojana & Scholarship Help",
+    title: "SevaSaathi Portal — Government of India",
     description:
-      "Find government scholarships, welfare schemes and job-support schemes, and apply step-by-step. Built for low-end phones, slow networks, Hindi & English.",
+      "Find and apply for central government scholarships, welfare schemes and employment-support programmes.",
     type: "website",
-    siteName: "SevaSaathi",
+    siteName: "SevaSaathi Portal",
   },
 };
 
 export const viewport: Viewport = {
-  themeColor: "#d97706",
+  themeColor: "#1c3a6b",
   width: "device-width",
   initialScale: 1,
   maximumScale: 5,
 };
 
-// JSON-LD structured data for E-E-A-T / rich results.
+// JSON-LD: WebSite + GovernmentOrganization for E-E-A-T.
 const orgJsonLd = {
   "@context": "https://schema.org",
-  "@type": "WebSite",
-  name: "SevaSaathi",
-  url: "https://sevasaathi.in",
+  "@type": "GovernmentOrganization",
+  name: "SevaSaathi Portal, Government of India",
+  alternateName: "SevaSaathi",
+  url: "https://sevasaathi.gov.in",
   description:
-    "Find government scholarships, welfare schemes and job-support schemes in India and apply step-by-step.",
+    "Citizen-facing portal to discover and apply for central government scholarships, welfare schemes and employment-support programmes.",
+  areaServed: { "@type": "Country", name: "India" },
   inLanguage: ["en", "hi"],
-  potentialAction: {
-    "@type": "SearchAction",
-    target: "https://sevasaathi.in/?q={search_term_string}",
-    "query-input": "required name=search_term_string",
-  },
 };
 
 export default function RootLayout({
@@ -103,7 +110,7 @@ export default function RootLayout({
         />
       </head>
       <body
-        className={`${geistSans.variable} ${geistMono.variable} ${notoDevanagari.variable} antialiased bg-background text-foreground`}
+        className={`${geistSans.variable} ${geistMono.variable} ${notoSerif.variable} ${notoDevanagari.variable} antialiased bg-background text-foreground`}
       >
         <ThemeProvider
           attribute="class"

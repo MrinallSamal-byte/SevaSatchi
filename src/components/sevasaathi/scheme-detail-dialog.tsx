@@ -19,13 +19,7 @@ import {
   ExternalLink,
   FileText,
   ListChecks,
-  PartyPopper,
   Send,
-  Save,
-  Sparkles,
-  MapPin,
-  Building2,
-  CalendarClock,
   ShieldCheck,
   Flag,
 } from "lucide-react";
@@ -125,10 +119,10 @@ export function SchemeDetailDialog({
     setStatus("submitted");
     persist(completed, "submitted");
     toast({
-      title: t("Application submitted! 🎉", "आवेदन जमा हो गया! 🎉", lang),
+      title: t("Application recorded", "आवेदन दर्ज किया गया", lang),
       description: t(
-        "Great job. Keep your reference number safe.",
-        "शाबाश! अपना रेफरेंस नंबर सुरक्षित रखें।",
+        "Your application status has been updated. Please retain any reference number provided by the official portal.",
+        "आपकी आवेदन स्थिति अद्यतन की गई है। कृपया आधिकारिक पोर्टल द्वारा दी गई किसी भी संदर्भ संख्या को सुरक्षित रखें।",
         lang
       ),
     });
@@ -150,10 +144,10 @@ export function SchemeDetailDialog({
 
   const reportOutdated = () => {
     toast({
-      title: t("Thank you! 🙏", "धन्यवाद! 🙏", lang),
+      title: t("Report received", "रिपोर्ट प्राप्त हुई", lang),
       description: t(
-        "We will re-check this scheme's details against the official portal.",
-        "हम इस योजना की जानकारी आधिकारिक पोर्टल से फिर से जाँचेंगे।",
+        "Thank you. The details of this scheme will be re-verified against the official portal.",
+        "धन्यवाद। इस योजना की जानकारी आधिकारिक पोर्टल के साथ पुनः सत्यापित की जाएगी।",
         lang
       ),
     });
@@ -161,89 +155,77 @@ export function SchemeDetailDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[92vh] w-[95vw] max-w-2xl overflow-hidden rounded-2xl p-0">
-        <DialogHeader className="gap-3 border-b border-border bg-secondary/40 px-5 py-4">
+      <DialogContent className="max-h-[92vh] w-[95vw] max-w-2xl overflow-hidden rounded-none border border-border bg-card p-0 shadow-none">
+        <DialogHeader className="gap-2 border-b-2 border-primary bg-secondary px-5 py-4">
           <div className="flex items-start gap-3">
-            <span
-              className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-card text-2xl shadow-sm"
-              aria-hidden
-            >
-              {scheme.icon}
-            </span>
             <div className="min-w-0 flex-1">
-              <div className="mb-1 flex flex-wrap items-center gap-1.5">
-                <Badge variant="outline" className={cn("border font-semibold", meta.chip)}>
-                  {meta.icon} {t(meta.label, meta.labelHi, lang)}
-                </Badge>
+              <div className="mb-1.5 flex flex-wrap items-center gap-2">
+                <span className="gov-mark">{meta.mark}</span>
+                <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                  {t(meta.label, meta.labelHi, lang)}
+                </span>
                 {scheme.featured && (
-                  <Badge className="gap-1 bg-primary/15 font-semibold text-primary hover:bg-primary/15">
-                    <Sparkles className="h-3 w-3" /> {t("Popular", "लोकप्रिय", lang)}
-                  </Badge>
+                  <span className="text-[10px] font-bold uppercase tracking-wide text-accent">
+                    {t("Key Scheme", "प्रमुख योजना", lang)}
+                  </span>
                 )}
               </div>
-              <DialogTitle className="text-lg font-extrabold leading-tight text-foreground">
+              <DialogTitle className="font-serif text-lg font-bold leading-tight text-foreground">
                 {title}
               </DialogTitle>
               <DialogDescription className="sr-only">{title}</DialogDescription>
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
-            <span className="inline-flex items-center gap-1">
-              <Building2 className="h-3.5 w-3.5" aria-hidden /> {scheme.ministry}
-            </span>
-            <span className="inline-flex items-center gap-1">
-              <MapPin className="h-3.5 w-3.5" aria-hidden /> {scheme.state}
-            </span>
+          <dl className="mt-2 grid grid-cols-1 gap-x-4 gap-y-1 text-xs text-muted-foreground sm:grid-cols-2">
+            <div><dt className="inline font-semibold text-foreground">{t("Ministry", "मंत्रालय")}: </dt><dd className="inline">{scheme.ministry}</dd></div>
+            <div><dt className="inline font-semibold text-foreground">{t("Applicable to", "लागू क्षेत्र")}: </dt><dd className="inline">{scheme.state}</dd></div>
             {scheme.deadline && (
-              <span className="inline-flex items-center gap-1">
-                <CalendarClock className="h-3.5 w-3.5" aria-hidden /> {scheme.deadline}
-              </span>
+              <div><dt className="inline font-semibold text-foreground">{t("Application period", "आवेदन अवधि")}: </dt><dd className="inline">{scheme.deadline}</dd></div>
             )}
-          </div>
+            <div><dt className="inline font-semibold text-foreground">{t("Official portal", "आधिकारिक पोर्टल")}: </dt><dd className="inline">{scheme.portalName}</dd></div>
+          </dl>
 
-          {/* E-E-A-T trust signal: verification date + report outdated */}
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-card/70 px-3 py-1.5 text-[11px]">
-            <span className="inline-flex items-center gap-1 font-medium text-accent">
-              <ShieldCheck className="h-3.5 w-3.5" aria-hidden />
-              {t("Verified", "जाँचा गया", lang)}: {verifiedLabel}
+          {/* Verification row */}
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-border px-1 pt-2 text-[11px]">
+            <span className="inline-flex items-center gap-1 font-medium text-foreground">
+              <ShieldCheck className="h-3.5 w-3.5 text-accent" aria-hidden />
+              {t("Last verified", "अंतिम सत्यापन", lang)}: <span className="font-bold">{verifiedLabel}</span>
             </span>
             <button
               type="button"
               onClick={reportOutdated}
-              className="inline-flex items-center gap-1 font-medium text-muted-foreground hover:text-primary hover:underline"
+              className="inline-flex items-center gap-1 font-medium text-muted-foreground no-underline hover:text-primary hover:underline"
             >
               <Flag className="h-3 w-3" aria-hidden />
-              {t("Report outdated info", "पुरानी जानकारी बताएँ", lang)}
+              {t("Report outdated information", "पुरानी जानकारी की रिपोर्ट करें", lang)}
             </button>
           </div>
         </DialogHeader>
 
         <div className="scroll-slim max-h-[55vh] overflow-y-auto px-5 py-4">
           {/* Description */}
-          <p className="text-sm leading-relaxed text-foreground/90">{description}</p>
+          <p className="text-sm leading-relaxed text-foreground">{description}</p>
 
           {/* Benefit */}
-          <div className="mt-4 rounded-xl bg-green-band p-3">
+          <div className="mt-4 border border-border bg-background p-3">
             <p className="text-xs font-bold uppercase tracking-wide text-accent">
-              {t("What you get", "आपको क्या मिलेगा", lang)}
+              {t("Benefit", "लाभ", lang)}
             </p>
-            <p className="mt-0.5 text-sm font-medium text-foreground">{benefit}</p>
+            <p className="mt-1 text-sm font-medium text-foreground">{benefit}</p>
             {scheme.benefitAmount && (
-              <p className="mt-0.5 text-base font-extrabold text-primary">
-                {scheme.benefitAmount}
-              </p>
+              <p className="mt-1 text-base font-bold text-primary">{scheme.benefitAmount}</p>
             )}
           </div>
 
           {/* Eligibility */}
           <SectionTitle icon={<ListChecks className="h-4 w-4" aria-hidden />}>
-            {t("Who can apply (eligibility)", "कौन आवेदन कर सकता है (पात्रता)", lang)}
+            {t("Eligibility Criteria", "पात्रता मानदंड", lang)}
           </SectionTitle>
-          <ul className="space-y-1.5">
+          <ul className="space-y-1">
             {scheme.eligibility.map((e, i) => (
-              <li key={i} className="flex gap-2 text-sm text-foreground/90">
-                <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-accent" aria-hidden />
+              <li key={i} className="flex gap-2 text-sm text-foreground">
+                <span className="mt-1.5 inline-block h-1.5 w-1.5 shrink-0 bg-primary" aria-hidden />
                 <span>{e}</span>
               </li>
             ))}
@@ -251,34 +233,30 @@ export function SchemeDetailDialog({
 
           {/* Documents */}
           <SectionTitle icon={<FileText className="h-4 w-4" aria-hidden />}>
-            {t("Documents you will need", "ज़रूरी दस्तावेज़", lang)}
+            {t("Required Documents", "आवश्यक दस्तावेज़", lang)}
           </SectionTitle>
-          <div className="flex flex-wrap gap-2">
+          <ul className="grid grid-cols-1 gap-1 sm:grid-cols-2">
             {scheme.documents.map((d, i) => (
-              <Badge
-                key={i}
-                variant="secondary"
-                className="gap-1 rounded-lg bg-secondary px-2.5 py-1 text-xs font-medium text-secondary-foreground"
-              >
-                <FileText className="h-3 w-3" aria-hidden /> {d}
-              </Badge>
+              <li key={i} className="flex gap-2 text-sm text-foreground">
+                <span className="mt-1.5 inline-block h-1.5 w-1.5 shrink-0 bg-primary" aria-hidden />
+                <span>{d}</span>
+              </li>
             ))}
-          </div>
+          </ul>
 
           {/* Application steps tracker */}
           <SectionTitle icon={<ListChecks className="h-4 w-4" aria-hidden />}>
-            {t("Apply step-by-step", "चरण-दर-चरण आवेदन करें", lang)}
+            {t("Procedure for Application", "आवेदन प्रक्रिया", lang)}
           </SectionTitle>
 
-          {/* Progress */}
-          <div className="mb-3 flex items-center gap-3">
+          <div className="mb-3 flex items-center gap-3 border border-border bg-background px-3 py-2">
             <Progress value={progress} className="h-2 flex-1" />
-            <span className="text-xs font-bold text-muted-foreground">
-              {completed.length}/{totalSteps}
+            <span className="text-xs font-bold text-foreground">
+              {completed.length}/{totalSteps} {t("steps completed", "चरण पूर्ण", lang)}
             </span>
           </div>
 
-          <ol className="space-y-2.5">
+          <ol className="space-y-1.5">
             {scheme.steps.map((step, i) => {
               const done = completed.includes(i);
               const stepTitle = lang === "hi" ? step.titleHi : step.title;
@@ -289,34 +267,30 @@ export function SchemeDetailDialog({
                     type="button"
                     onClick={() => toggleStep(i)}
                     className={cn(
-                      "flex w-full items-start gap-3 rounded-xl border p-3 text-left transition-colors",
+                      "flex w-full items-start gap-3 border p-3 text-left transition-colors",
                       done
-                        ? "border-accent/40 bg-accent/10"
-                        : "border-border bg-card hover:border-primary/40 hover:bg-secondary/50"
+                        ? "border-primary bg-primary/5"
+                        : "border-border bg-card hover:bg-secondary"
                     )}
                   >
                     {done ? (
-                      <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-accent" aria-hidden />
+                      <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden />
                     ) : (
-                      <Circle className="mt-0.5 h-5 w-5 shrink-0 text-muted-foreground" aria-hidden />
+                      <Circle className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
                     )}
                     <span className="min-w-0 flex-1">
                       <span className="flex items-center gap-2">
-                        <span className="grid h-5 w-5 place-items-center rounded-full bg-primary/15 text-[11px] font-bold text-primary">
-                          {i + 1}
-                        </span>
+                        <span className="gov-mark">{String(i + 1).padStart(2, "0")}</span>
                         <span
                           className={cn(
                             "text-sm font-semibold",
-                            done && "text-accent line-through decoration-accent/40"
+                            done && "text-primary"
                           )}
                         >
                           {stepTitle}
                         </span>
                       </span>
-                      <span className="mt-1 block text-xs text-muted-foreground">
-                        {stepDesc}
-                      </span>
+                      <span className="mt-1 block text-xs text-muted-foreground">{stepDesc}</span>
                     </span>
                   </button>
                 </li>
@@ -325,57 +299,45 @@ export function SchemeDetailDialog({
           </ol>
 
           {submitted && (
-            <div className="mt-4 flex items-center gap-2 rounded-xl border border-accent/40 bg-accent/10 p-3 text-sm font-medium text-accent">
-              <PartyPopper className="h-5 w-5" aria-hidden />
+            <div className="mt-4 border border-primary bg-primary/5 p-3 text-sm font-semibold text-primary">
               {t(
-                "Marked as submitted. Well done!",
-                "जमा किया गया। बहुत बढ़िया!",
+                "Status: Application submitted. Please retain your reference number.",
+                "स्थिति: आवेदन जमा किया गया। कृपया अपनी संदर्भ संख्या सुरक्षित रखें।",
                 lang
               )}
             </div>
           )}
         </div>
 
-        <DialogFooter className="flex-col gap-2 border-t border-border bg-secondary/30 px-5 py-3 sm:flex-row sm:items-center">
-          <Button
-            variant="outline"
+        <DialogFooter className="flex-col gap-2 border-t border-border bg-secondary px-5 py-3 sm:flex-row sm:items-center">
+          <button
+            type="button"
             onClick={() => onAskSaathi(scheme)}
-            className="touch-lg w-full gap-1.5 rounded-xl sm:w-auto"
+            className="gov-btn h-10 border border-border bg-card px-4 text-sm font-semibold text-primary no-underline hover:bg-background"
           >
-            <Sparkles className="h-4 w-4 text-primary" aria-hidden />
-            {t("Ask Saathi about this", "साथी से पूछें", lang)}
-          </Button>
+            {t("Ask the Help Desk", "सहायता डेस्क से पूछें", lang)}
+          </button>
           <div className="flex flex-1 flex-col gap-2 sm:flex-row sm:justify-end">
-            <Button
-              variant="secondary"
-              disabled
-              className="touch-lg hidden gap-1.5 rounded-xl sm:inline-flex"
-              aria-hidden
-            >
-              <Save className="h-4 w-4" aria-hidden />
-              {saving
-                ? t("Saving…", "सेव हो रहा…", lang)
-                : t("Saved", "सेव हो गया", lang)}
-            </Button>
-            <a href={scheme.portalUrl} target="_blank" rel="noopener noreferrer" className="contents">
-              <Button
-                variant="outline"
-                className="touch-lg w-full gap-1.5 rounded-xl sm:w-auto"
+            <a href={scheme.portalUrl} target="_blank" rel="noopener noreferrer" className="contents no-underline">
+              <button
+                type="button"
+                className="gov-btn inline-flex h-10 items-center justify-center gap-1.5 border border-primary bg-card px-4 text-sm font-semibold text-primary no-underline hover:bg-secondary"
               >
                 <ExternalLink className="h-4 w-4" aria-hidden />
-                {t("Official Portal", "आधिकारिक पोर्टल", lang)}
-              </Button>
+                {t("Visit Official Portal", "आधिकारिक पोर्टल पर जाएँ", lang)}
+              </button>
             </a>
-            <Button
+            <button
+              type="button"
               onClick={markSubmitted}
               disabled={submitted}
-              className="touch-lg w-full gap-1.5 rounded-xl bg-accent font-semibold text-accent-foreground hover:bg-accent/90 sm:w-auto"
+              className="gov-btn inline-flex h-10 items-center justify-center gap-1.5 border border-primary bg-primary px-4 text-sm font-bold text-primary-foreground no-underline hover:bg-primary/90 disabled:opacity-50"
             >
               <Send className="h-4 w-4" aria-hidden />
               {submitted
-                ? t("Submitted", "जमा हो गया", lang)
+                ? t("Recorded", "दर्ज है", lang)
                 : t("Mark as submitted", "जमा किया गया चिह्नित करें", lang)}
-            </Button>
+            </button>
           </div>
         </DialogFooter>
       </DialogContent>
@@ -391,7 +353,7 @@ function SectionTitle({
   children: React.ReactNode;
 }) {
   return (
-    <h4 className="mb-2 mt-5 flex items-center gap-2 text-sm font-bold text-foreground">
+    <h4 className="mb-2 mt-5 flex items-center gap-2 border-b border-border pb-1 font-serif text-sm font-bold uppercase tracking-wide text-foreground">
       <span className="text-primary" aria-hidden>
         {icon}
       </span>

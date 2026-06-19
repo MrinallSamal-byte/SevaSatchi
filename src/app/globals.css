@@ -8,6 +8,7 @@
   --color-foreground: var(--foreground);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
+  --font-serif: var(--font-institutional-serif);
   --font-devanagari: var(--font-noto-devanagari);
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
@@ -38,174 +39,261 @@
   --color-popover: var(--popover);
   --color-card-foreground: var(--card-foreground);
   --color-card: var(--card);
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 4px);
+  --radius-sm: 2px;
+  --radius-md: 2px;
+  --radius-lg: 2px;
+  --radius-xl: 2px;
 }
 
-/* SevaSaathi — warm Indian civic palette: saffron primary, deep green accent.
-   Avoids blue/indigo per design rules. Optimised for low-end phones. */
+/* SevaSaathi — Official Government Portal theme.
+   Institutional navy + off-white. Restrained, bureaucratic, accessible.
+   No gradients, no decorative shadows, near-zero corner radius. */
 :root {
-  --radius: 0.75rem;
-  --background: oklch(0.99 0.008 80);          /* warm cream */
-  --foreground: oklch(0.22 0.02 40);           /* deep brown-charcoal */
+  --radius: 2px;
+  /* Surface */
+  --background: oklch(0.985 0.003 85);        /* warm off-white */
+  --foreground: oklch(0.18 0.012 260);        /* near-black, faint blue */
   --card: oklch(1 0 0);
-  --card-foreground: oklch(0.22 0.02 40);
+  --card-foreground: oklch(0.18 0.012 260);
   --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.22 0.02 40);
-  --primary: oklch(0.68 0.16 55);              /* saffron */
-  --primary-foreground: oklch(0.99 0.01 80);
-  --secondary: oklch(0.96 0.02 75);
-  --secondary-foreground: oklch(0.3 0.03 50);
-  --muted: oklch(0.96 0.015 75);
-  --muted-foreground: oklch(0.48 0.02 50);
-  --accent: oklch(0.55 0.13 150);              /* deep Indian green */
-  --accent-foreground: oklch(0.99 0.01 80);
-  --destructive: oklch(0.58 0.22 25);
-  --border: oklch(0.9 0.02 70);
-  --input: oklch(0.92 0.02 70);
-  --ring: oklch(0.68 0.16 55);
-  --chart-1: oklch(0.68 0.16 55);              /* saffron */
-  --chart-2: oklch(0.55 0.13 150);             /* green */
-  --chart-3: oklch(0.62 0.18 30);              /* terracotta */
-  --chart-4: oklch(0.7 0.14 95);               /* gold */
-  --chart-5: oklch(0.5 0.1 200);               /* teal-green */
-  --sidebar: oklch(0.985 0.008 80);
-  --sidebar-foreground: oklch(0.22 0.02 40);
-  --sidebar-primary: oklch(0.68 0.16 55);
-  --sidebar-primary-foreground: oklch(0.99 0.01 80);
-  --sidebar-accent: oklch(0.96 0.02 75);
-  --sidebar-accent-foreground: oklch(0.3 0.03 50);
-  --sidebar-border: oklch(0.9 0.02 70);
-  --sidebar-ring: oklch(0.68 0.16 55);
+  --popover-foreground: oklch(0.18 0.012 260);
+  /* Primary = institutional navy */
+  --primary: oklch(0.30 0.075 258);           /* deep navy #1c3a6b-ish */
+  --primary-foreground: oklch(0.99 0.003 85);
+  /* Secondary = muted slate for nav bars / section bands */
+  --secondary: oklch(0.93 0.006 255);
+  --secondary-foreground: oklch(0.22 0.012 260);
+  --muted: oklch(0.94 0.005 255);
+  --muted-foreground: oklch(0.42 0.012 258);
+  /* Accent = subdued heritage gold, used sparingly */
+  --accent: oklch(0.52 0.06 75);
+  --accent-foreground: oklch(0.99 0.003 85);
+  --destructive: oklch(0.5 0.18 25);
+  --border: oklch(0.82 0.006 255);            /* light grey-blue rule */
+  --input: oklch(0.88 0.006 255);
+  --ring: oklch(0.30 0.075 258);
+  --chart-1: oklch(0.30 0.075 258);           /* navy */
+  --chart-2: oklch(0.52 0.14 145);            /* india green */
+  --chart-3: oklch(0.62 0.16 55);             /* saffron */
+  --chart-4: oklch(0.45 0.08 250);            /* steel */
+  --chart-5: oklch(0.4 0.05 75);              /* bronze */
+  --sidebar: oklch(0.97 0.004 255);
+  --sidebar-foreground: oklch(0.18 0.012 260);
+  --sidebar-primary: oklch(0.30 0.075 258);
+  --sidebar-primary-foreground: oklch(0.99 0.003 85);
+  --sidebar-accent: oklch(0.93 0.006 255);
+  --sidebar-accent-foreground: oklch(0.22 0.012 260);
+  --sidebar-border: oklch(0.82 0.006 255);
+  --sidebar-ring: oklch(0.30 0.075 258);
+
+  /* National flag tricolor (used only in the thin top/bottom strips) */
+  --flag-saffron: oklch(0.74 0.16 62);
+  --flag-white: oklch(1 0 0);
+  --flag-green: oklch(0.5 0.14 145);
 }
 
 .dark {
-  --background: oklch(0.18 0.015 45);
-  --foreground: oklch(0.97 0.01 80);
-  --card: oklch(0.22 0.02 45);
-  --card-foreground: oklch(0.97 0.01 80);
-  --popover: oklch(0.22 0.02 45);
-  --popover-foreground: oklch(0.97 0.01 80);
-  --primary: oklch(0.74 0.16 60);
-  --primary-foreground: oklch(0.2 0.02 45);
-  --secondary: oklch(0.28 0.02 50);
-  --secondary-foreground: oklch(0.97 0.01 80);
-  --muted: oklch(0.28 0.02 50);
-  --muted-foreground: oklch(0.72 0.02 70);
-  --accent: oklch(0.62 0.14 150);
-  --accent-foreground: oklch(0.99 0.01 80);
-  --destructive: oklch(0.7 0.19 22);
-  --border: oklch(1 0 0 / 12%);
-  --input: oklch(1 0 0 / 14%);
-  --ring: oklch(0.74 0.16 60);
-  --chart-1: oklch(0.74 0.16 60);
-  --chart-2: oklch(0.62 0.14 150);
-  --chart-3: oklch(0.66 0.18 30);
-  --chart-4: oklch(0.75 0.14 95);
-  --chart-5: oklch(0.58 0.1 200);
-  --sidebar: oklch(0.22 0.02 45);
-  --sidebar-foreground: oklch(0.97 0.01 80);
-  --sidebar-primary: oklch(0.74 0.16 60);
-  --sidebar-primary-foreground: oklch(0.2 0.02 45);
-  --sidebar-accent: oklch(0.28 0.02 50);
-  --sidebar-accent-foreground: oklch(0.97 0.01 80);
-  --sidebar-border: oklch(1 0 0 / 12%);
-  --sidebar-ring: oklch(0.74 0.16 60);
+  --background: oklch(0.16 0.01 258);
+  --foreground: oklch(0.96 0.004 85);
+  --card: oklch(0.20 0.012 258);
+  --card-foreground: oklch(0.96 0.004 85);
+  --popover: oklch(0.20 0.012 258);
+  --popover-foreground: oklch(0.96 0.004 85);
+  --primary: oklch(0.62 0.08 258);
+  --primary-foreground: oklch(0.16 0.01 258);
+  --secondary: oklch(0.26 0.012 258);
+  --secondary-foreground: oklch(0.96 0.004 85);
+  --muted: oklch(0.26 0.012 258);
+  --muted-foreground: oklch(0.7 0.01 258);
+  --accent: oklch(0.6 0.07 75);
+  --accent-foreground: oklch(0.16 0.01 258);
+  --destructive: oklch(0.65 0.18 25);
+  --border: oklch(1 0 0 / 14%);
+  --input: oklch(1 0 0 / 16%);
+  --ring: oklch(0.62 0.08 258);
+  --sidebar: oklch(0.20 0.012 258);
+  --sidebar-foreground: oklch(0.96 0.004 85);
+  --sidebar-primary: oklch(0.62 0.08 258);
+  --sidebar-primary-foreground: oklch(0.16 0.01 258);
+  --sidebar-accent: oklch(0.26 0.012 258);
+  --sidebar-accent-foreground: oklch(0.96 0.004 85);
+  --sidebar-border: oklch(1 0 0 / 14%);
+  --sidebar-ring: oklch(0.62 0.08 258);
 }
 
 @layer base {
   * {
     @apply border-border outline-ring/50;
   }
-  body {
-    @apply bg-background text-foreground;
-    /* Slightly larger base text for low-literacy / small phones */
+  html {
     font-size: 16px;
   }
-  /* Apply Devanagari font automatically when Hindi text is shown */
+  body {
+    @apply bg-background text-foreground;
+    font-feature-settings: "kern";
+    -webkit-font-smoothing: antialiased;
+  }
+  /* Serif for institutional headings; sans for body & UI. */
+  h1, h2, h3, h4, h5, h6,
+  .font-serif {
+    font-family: var(--font-institutional-serif), Georgia, "Times New Roman", "Noto Serif Devanagari", serif;
+    font-weight: 700;
+    letter-spacing: 0.005em;
+  }
+  /* Hindi content uses the Devanagari sans for legibility. */
   [lang="hi"], .lang-hi {
-    font-family: var(--font-devanagari), var(--font-sans), sans-serif;
+    font-family: var(--font-noto-devanagari), var(--font-geist-sans), sans-serif;
+  }
+  [lang="hi"] h1, [lang="hi"] h2, [lang="hi"] h3, [lang="hi"] h4,
+  .lang-hi h1, .lang-hi h2, .lang-hi h3, .lang-hi h4 {
+    font-family: var(--font-noto-devanagari), var(--font-institutional-serif), serif;
+  }
+  /* Standard underlined links, navy. */
+  a {
+    color: var(--primary);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+    text-decoration-thickness: 1px;
+  }
+  a:hover {
+    text-decoration-thickness: 2px;
+  }
+  /* Forms: clean, bordered, no rounded. */
+  input, select, textarea {
+    border-radius: 0 !important;
   }
 }
 
-/* Custom slim scrollbar for long lists — lightweight for low-end phones */
+/* Custom slim scrollbar for long lists (kept subtle). */
 .scroll-slim {
   scrollbar-width: thin;
   scrollbar-color: var(--primary) transparent;
 }
-.scroll-slim::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
-}
+.scroll-slim::-webkit-scrollbar { width: 8px; height: 8px; }
 .scroll-slim::-webkit-scrollbar-thumb {
-  background-color: color-mix(in oklch, var(--primary) 55%, transparent);
-  border-radius: 9999px;
+  background-color: color-mix(in oklch, var(--primary) 50%, transparent);
 }
-.scroll-slim::-webkit-scrollbar-track {
-  background: transparent;
-}
+.scroll-slim::-webkit-scrollbar-track { background: transparent; }
 
-/* Subtle entrance animation kept tiny (low-end friendly) */
-@keyframes seva-rise {
-  from { opacity: 0; transform: translateY(8px); }
-  to { opacity: 1; transform: translateY(0); }
-}
-.animate-seva-rise {
-  animation: seva-rise 0.35s ease-out both;
-}
+/* ---- Accessibility: user-controlled font size (govt-style A-/A/A+) ---- */
+html[data-fontsize="large"] { font-size: 18px; }
+html[data-fontsize="xlarge"] { font-size: 20px; }
 
-/* Saffron gradient utility for hero / header accents */
-.bg-saffron-gradient {
-  background-image: linear-gradient(
-    135deg,
-    oklch(0.72 0.16 55) 0%,
-    oklch(0.66 0.15 45) 60%,
-    oklch(0.58 0.14 35) 100%
-  );
-}
-.bg-green-band {
-  background-image: linear-gradient(90deg, transparent, color-mix(in oklch, var(--accent) 18%, transparent), transparent);
-}
-
-/* Make tap targets comfortably large on small phones */
-.touch-lg {
-  min-height: 48px;
-}
-
-/* ---- Accessibility: user-controlled font size ---- */
-html[data-fontsize="large"] {
-  font-size: 18px;
-}
-html[data-fontsize="xlarge"] {
-  font-size: 20px;
-}
-
-/* ---- Accessibility: high-contrast mode ----
-   Stronger text-on-background contrast for low-vision users. */
+/* ---- Accessibility: high-contrast mode (black on white, thick rules) ---- */
 html[data-contrast="high"] {
   --background: oklch(1 0 0);
-  --foreground: oklch(0.05 0 0);
+  --foreground: oklch(0 0 0);
   --card: oklch(1 0 0);
-  --card-foreground: oklch(0.05 0 0);
+  --card-foreground: oklch(0 0 0);
   --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.05 0 0);
-  --muted: oklch(0.92 0 0);
-  --muted-foreground: oklch(0.2 0 0);
-  --border: oklch(0.1 0 0);
-  --input: oklch(0.1 0 0);
-  --ring: oklch(0.1 0 0);
-  --primary: oklch(0.45 0.18 45);
+  --popover-foreground: oklch(0 0 0);
+  --muted: oklch(0.9 0 0);
+  --muted-foreground: oklch(0.15 0 0);
+  --border: oklch(0 0 0);
+  --input: oklch(0 0 0);
+  --ring: oklch(0 0 0);
+  --primary: oklch(0.2 0.12 260);
   --primary-foreground: oklch(1 0 0);
-  --accent: oklch(0.35 0.14 150);
-  --accent-foreground: oklch(1 0 0);
+  --secondary: oklch(0.88 0 0);
+  --secondary-foreground: oklch(0 0 0);
 }
-html[data-contrast="high"] .bg-saffron-gradient {
-  background-image: linear-gradient(135deg, oklch(0.55 0.2 45) 0%, oklch(0.45 0.18 35) 100%);
-}
-/* Thicker focus rings in high contrast */
 html[data-contrast="high"] *:focus-visible {
-  outline: 3px solid oklch(0.1 0 0);
+  outline: 3px solid oklch(0 0 0);
   outline-offset: 2px;
 }
+
+/* National tricolor strip (saffron / white / green) — thin, top & bottom. */
+.tricolor-strip {
+  display: flex;
+  width: 100%;
+  height: 6px;
+  border-block: 1px solid var(--border);
+}
+.tricolor-strip > span { flex: 1 1 0; display: block; height: 100%; }
+.tricolor-saffron { background: var(--flag-saffron); }
+.tricolor-white { background: var(--flag-white); }
+.tricolor-green { background: var(--flag-green); }
+
+/* Navy institutional band used for the masthead and footer. */
+.gov-masthead {
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+.gov-footer {
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+.gov-band {
+  background: var(--secondary);
+  border-block: 1px solid var(--border);
+}
+
+/* A formal "section card" — bordered, no shadow, no radius. */
+.gov-section {
+  border: 1px solid var(--border);
+  background: var(--card);
+  border-radius: 0;
+}
+.gov-section-header {
+  background: var(--secondary);
+  border-bottom: 1px solid var(--border);
+  padding: 0.625rem 1rem;
+}
+
+/* Solid, square institutional buttons (override shadcn rounding). */
+.gov-btn {
+  border-radius: 0 !important;
+  box-shadow: none !important;
+}
+
+/* Formal data tables. */
+.gov-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+.gov-table thead th {
+  background: var(--secondary);
+  border: 1px solid var(--border);
+  padding: 0.5rem 0.75rem;
+  text-align: left;
+  font-weight: 700;
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--foreground);
+}
+.gov-table tbody td {
+  border: 1px solid var(--border);
+  padding: 0.625rem 0.75rem;
+  vertical-align: top;
+  color: var(--foreground);
+}
+.gov-table tbody tr:nth-child(even) td {
+  background: oklch(0.975 0.004 255);
+}
+.gov-table tbody tr:hover td {
+  background: oklch(0.95 0.01 255);
+}
+
+/* Small institutional letter-mark badge (replaces emoji category icons). */
+.gov-mark {
+  display: inline-block;
+  font-family: var(--font-geist-mono), monospace;
+  font-size: 0.62rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  padding: 0.1rem 0.3rem;
+  border: 1px solid var(--primary);
+  color: var(--primary);
+  background: oklch(0.97 0.01 255);
+  border-radius: 0;
+  text-transform: uppercase;
+}
+
+/* Minimal entrance (kept very subtle). */
+@keyframes gov-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.animate-gov-fade { animation: gov-fade 0.2s ease-out both; }

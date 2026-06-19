@@ -2,10 +2,8 @@
 
 import { useMemo, useState } from "react";
 import {
-  Sparkles,
   ArrowRight,
   ArrowLeft,
-  RotateCcw,
   CheckCircle2,
   GraduationCap,
   Hammer,
@@ -17,8 +15,6 @@ import {
 import { useSeva, t, type Lang } from "@/lib/store";
 import type { SerializedScheme } from "@/lib/scheme";
 import { CATEGORY_META } from "@/lib/scheme";
-import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 
 type Profile = {
@@ -180,24 +176,36 @@ export function EligibilityWizard({ schemes, loading, onOpen }: Props) {
   const tt = (en: string, hi: string) => t(en, hi, lang as Lang);
 
   return (
-    <section id="eligibility" className="mx-auto w-full max-w-3xl scroll-mt-20 px-4 py-6">
-      <div className="overflow-hidden rounded-3xl border border-border bg-card shadow-sm">
-        {/* Header */}
-        <div className="flex items-center gap-3 bg-saffron-gradient px-5 py-4 text-white">
-          <span className="grid h-11 w-11 place-items-center rounded-xl bg-white/20 text-2xl" aria-hidden>
-            ✨
-          </span>
-          <div>
-            <h2 className="text-lg font-extrabold leading-tight sm:text-xl">
-              {tt("Find schemes for you in 5 questions", "5 सवालों में अपनी योजना खोजें")}
-            </h2>
-            <p className="text-xs text-white/85 sm:text-sm">
-              {tt(
-                "Answer about yourself — we'll match you to the right schemes.",
-                "अपने बारे में बताएँ — हम सही योजनाएँ ढूँढ देंगे।"
-              )}
-            </p>
-          </div>
+    <section id="eligibility" className="mx-auto w-full max-w-3xl scroll-mt-32 px-4 py-8">
+      <div className="mb-4 border-b-2 border-primary pb-2">
+        <h2 className="font-serif text-xl font-bold text-foreground sm:text-2xl">
+          {tt("Eligibility Self-Assessment", "पात्रता स्व-मूल्यांकन")}
+        </h2>
+        <p className="text-sm text-muted-foreground">
+          {tt(
+            "Provide the following details. The portal will shortlist schemes you may be eligible for.",
+            "निम्नलिखित विवरण दें। पोर्टल उन योजनाओं की सूची तैयार करेगा जिनके लिए आप पात्र हो सकते हैं।"
+          )}
+        </p>
+      </div>
+
+      <div className="gov-section">
+        {/* Step indicator */}
+        <div className="gov-section-header flex items-center justify-between">
+          <p className="text-xs font-bold uppercase tracking-wide text-foreground">
+            {results === null
+              ? tt(`Step ${step + 1} of ${totalSteps}`, `चरण ${step + 1} / ${totalSteps}`)
+              : tt("Assessment Result", "मूल्यांकन परिणाम")}
+          </p>
+          {results !== null && (
+            <button
+              type="button"
+              onClick={reset}
+              className="text-xs font-semibold text-primary underline underline-offset-2 hover:decoration-2"
+            >
+              {tt("Start over", "पुनः आरंभ करें")}
+            </button>
+          )}
         </div>
 
         {/* Body */}
@@ -205,26 +213,21 @@ export function EligibilityWizard({ schemes, loading, onOpen }: Props) {
           {loading ? (
             <div className="flex items-center gap-2 py-8 text-sm text-muted-foreground">
               <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
-              {tt("Loading schemes…", "योजनाएँ लोड हो रही हैं…")}
+              {tt("Loading scheme records…", "योजना रिकॉर्ड लोड हो रहे हैं…")}
             </div>
           ) : results === null ? (
             <>
-              {/* Progress dots */}
-              <div className="mb-4 flex items-center gap-1.5">
-                {Array.from({ length: totalSteps }).map((_, i) => (
-                  <span
-                    key={i}
-                    className={cn(
-                      "h-1.5 flex-1 rounded-full transition-colors",
-                      i <= step ? "bg-primary" : "bg-border"
-                    )}
-                  />
-                ))}
+              {/* Progress bar */}
+              <div className="mb-4 h-1 w-full border border-border bg-background">
+                <div
+                  className="h-full bg-primary transition-all"
+                  style={{ width: `${((step + 1) / totalSteps) * 100}%` }}
+                />
               </div>
 
               {/* Step content */}
               {step === 0 && (
-                <Step title={tt("Who are you?", "आप कौन हैं?")}>
+                <Step title={tt("Applicant Category", "आवेदक श्रेणी")}>
                   <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                     {ROLES.map((r) => (
                       <Choice
@@ -240,7 +243,7 @@ export function EligibilityWizard({ schemes, loading, onOpen }: Props) {
               )}
 
               {step === 1 && (
-                <Step title={tt("What is your age?", "आपकी उम्र क्या है?")}>
+                <Step title={tt("Age Group", "आयु वर्ग")}>
                   <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                     {AGES.map((a) => (
                       <Choice
@@ -255,7 +258,7 @@ export function EligibilityWizard({ schemes, loading, onOpen }: Props) {
               )}
 
               {step === 2 && (
-                <Step title={tt("Your education?", "आपकी पढ़ाई?")}>
+                <Step title={tt("Educational Qualification", "शैक्षणिक योग्यता")}>
                   <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                     {EDUS.map((e) => (
                       <Choice
@@ -270,7 +273,7 @@ export function EligibilityWizard({ schemes, loading, onOpen }: Props) {
               )}
 
               {step === 3 && (
-                <Step title={tt("Your category?", "आपकी श्रेणी?")}>
+                <Step title={tt("Social Category", "सामाजिक श्रेणी")}>
                   <div className="grid grid-cols-3 gap-2 sm:grid-cols-5">
                     {CATEGORIES.map((c) => (
                       <Choice
@@ -285,7 +288,7 @@ export function EligibilityWizard({ schemes, loading, onOpen }: Props) {
               )}
 
               {step === 4 && (
-                <Step title={tt("Family income per year?", "सालाना पारिवारिक आय?")}>
+                <Step title={tt("Annual Family Income", "वार्षिक पारिवारिक आय")}>
                   <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                     {INCOMES.map((inc) => (
                       <Choice
@@ -300,69 +303,54 @@ export function EligibilityWizard({ schemes, loading, onOpen }: Props) {
               )}
 
               {/* Nav */}
-              <div className="mt-5 flex items-center gap-2">
+              <div className="mt-5 flex items-center gap-2 border-t border-border pt-4">
                 {step > 0 && (
-                  <Button
-                    variant="outline"
+                  <button
+                    type="button"
                     onClick={back}
-                    className="touch-lg gap-1.5 rounded-xl"
+                    className="gov-btn inline-flex h-10 items-center gap-1.5 border border-border bg-card px-4 text-sm font-semibold text-foreground no-underline hover:bg-secondary"
                   >
                     <ArrowLeft className="h-4 w-4" aria-hidden />
-                    {tt("Back", "पीछे")}
-                  </Button>
+                    {tt("Previous", "पिछला")}
+                  </button>
                 )}
-                <Button
+                <button
+                  type="button"
                   onClick={next}
                   disabled={!canNext()}
-                  className="touch-lg ml-auto gap-1.5 rounded-xl bg-primary font-semibold text-primary-foreground hover:bg-primary/90"
+                  className="gov-btn ml-auto inline-flex h-10 items-center gap-1.5 border border-primary bg-primary px-5 text-sm font-bold text-primary-foreground no-underline hover:bg-primary/90 disabled:opacity-50"
                 >
-                  {step === totalSteps - 1 ? (
-                    <>
-                      <Sparkles className="h-4 w-4" aria-hidden />
-                      {tt("Show my matches", "मेरी योजनाएँ देखें")}
-                    </>
-                  ) : (
-                    <>
-                      {tt("Next", "आगे")}
-                      <ArrowRight className="h-4 w-4" aria-hidden />
-                    </>
-                  )}
-                </Button>
+                  {step === totalSteps - 1
+                    ? tt("View matched schemes", "मिलान योजनाएँ देखें")
+                    : tt("Next", "आगे")}
+                  <ArrowRight className="h-4 w-4" aria-hidden />
+                </button>
               </div>
             </>
           ) : (
             // Results
             <div>
-              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                <p className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
-                  <CheckCircle2 className="h-4 w-4 text-accent" aria-hidden />
-                  {matches.length > 0
-                    ? tt(
-                        `${matches.length} schemes may suit you`,
-                        `${matches.length} योजनाएँ आपके लिए हो सकती हैं`
-                      )
-                    : tt("No strong matches found", "कोई मज़बूत मिलान नहीं मिला")}
-                </p>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={reset}
-                  className="touch-lg gap-1.5 rounded-full"
-                >
-                  <RotateCcw className="h-3.5 w-3.5" aria-hidden />
-                  {tt("Start over", "फिर से")}
-                </Button>
+              <div className="mb-3 border border-primary bg-primary/5 px-3 py-2 text-sm font-semibold text-primary">
+                {matches.length > 0
+                  ? tt(
+                      `${matches.length} scheme(s) identified as potentially suitable.`,
+                      `${matches.length} योजनाएँ संभावित रूप से उपयुक्त पाई गईं।`
+                    )
+                  : tt(
+                      "No schemes closely match the provided details.",
+                      "दिए गए विवरणों से कोई योजना मेल नहीं खाती।"
+                    )}
               </div>
 
               {matches.length === 0 ? (
-                <p className="rounded-xl border border-border bg-secondary/40 p-4 text-sm text-muted-foreground">
+                <p className="border border-border bg-background p-4 text-sm text-muted-foreground">
                   {tt(
-                    "Try the Browse section below to see all schemes, or ask Saathi (bottom-right) for help.",
-                    "नीचे 'सभी योजनाएँ' देखें, या साथी (नीचे-दाएँ) से मदद लें।"
+                    "Please refer to the full Directory of Schemes below, or contact the Help Desk for assistance.",
+                    "कृपया नीचे दी गई संपूर्ण योजना निर्देशिका देखें, या सहायता हेतु सहायता डेस्क से संपर्क करें।"
                   )}
                 </p>
               ) : (
-                <ul className="space-y-2">
+                <ol className="space-y-1.5">
                   {matches.map((s, i) => {
                     const meta = CATEGORY_META[s.category] ?? CATEGORY_META.scholarship;
                     const title = lang === "hi" && s.titleHi ? s.titleHi : s.title;
@@ -371,23 +359,20 @@ export function EligibilityWizard({ schemes, loading, onOpen }: Props) {
                         <button
                           type="button"
                           onClick={() => onOpen(s)}
-                          className="flex w-full items-center gap-3 rounded-xl border border-border bg-card p-3 text-left transition-colors hover:border-primary/40 hover:bg-secondary/40"
+                          className="flex w-full items-center gap-3 border border-border bg-card p-3 text-left no-underline hover:bg-secondary"
                         >
-                          <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-secondary text-2xl" aria-hidden>
-                            {s.icon}
-                          </span>
+                          <span className="gov-mark shrink-0">{String(i + 1).padStart(2, "0")}</span>
                           <span className="min-w-0 flex-1">
                             <span className="flex flex-wrap items-center gap-1.5">
-                              <span className="text-xs font-bold text-primary">#{i + 1}</span>
-                              <Badge variant="outline" className={cn("border text-[10px] font-semibold", meta.chip)}>
-                                {meta.icon} {tt(meta.label, meta.labelHi)}
-                              </Badge>
+                              <span className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground">
+                                {meta.mark} · {tt(meta.label, meta.labelHi)}
+                              </span>
                             </span>
-                            <span className="mt-0.5 block line-clamp-2 text-sm font-bold text-foreground">
+                            <span className="mt-0.5 block line-clamp-2 text-sm font-semibold text-primary underline underline-offset-2">
                               {title}
                             </span>
                             {s.benefitAmount && (
-                              <span className="text-xs font-semibold text-accent">
+                              <span className="text-xs font-semibold text-foreground">
                                 {s.benefitAmount}
                               </span>
                             )}
@@ -397,12 +382,12 @@ export function EligibilityWizard({ schemes, loading, onOpen }: Props) {
                       </li>
                     );
                   })}
-                </ul>
+                </ol>
               )}
-              <p className="mt-3 rounded-lg bg-secondary/50 p-2.5 text-[11px] leading-relaxed text-muted-foreground">
+              <p className="mt-3 border-l-2 border-accent bg-background px-3 py-2 text-[11px] leading-relaxed text-muted-foreground">
                 {tt(
-                  "These are possible matches, not a guarantee. Always confirm eligibility on the official portal before applying.",
-                  "ये संभावित मिलान हैं, गारंटी नहीं। आवेदन से पहले पात्रता हमेशा आधिकारिक पोर्टल पर पुष्टि करें।"
+                  "Note: These are indicative matches based on self-declared details, not a guarantee of eligibility. Final eligibility shall be determined by the concerned ministry or portal upon verification of documents.",
+                  "नोट: ये स्व-घोषित विवरणों पर आधारित संकेतक मिलान हैं, पात्रता की गारंटी नहीं। अंतिम पात्रता दस्तावेज़ों के सत्यापन पर संबंधित मंत्रालय या पोर्टल द्वारा निर्धारित की जाएगी।"
                 )}
               </p>
             </div>
@@ -416,7 +401,7 @@ export function EligibilityWizard({ schemes, loading, onOpen }: Props) {
 function Step({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <div>
-      <h3 className="mb-3 text-base font-bold text-foreground">{title}</h3>
+      <h3 className="mb-3 border-b border-border pb-1 font-serif text-base font-bold text-foreground">{title}</h3>
       {children}
     </div>
   );
@@ -438,10 +423,10 @@ function Choice({
       type="button"
       onClick={onClick}
       className={cn(
-        "touch-lg flex items-center gap-2 rounded-xl border p-3 text-left text-sm font-semibold transition-colors",
+        "flex min-h-[44px] items-center gap-2 border p-3 text-left text-sm font-semibold transition-colors",
         selected
-          ? "border-primary bg-primary text-primary-foreground shadow-sm"
-          : "border-border bg-card text-foreground hover:border-primary/40 hover:bg-secondary/50"
+          ? "border-primary bg-primary text-primary-foreground"
+          : "border-border bg-card text-foreground hover:bg-secondary"
       )}
       aria-pressed={selected}
     >

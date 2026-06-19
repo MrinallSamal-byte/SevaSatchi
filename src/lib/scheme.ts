@@ -99,27 +99,24 @@ export function serializeApplication(a: Application & { scheme?: Scheme | null }
 
 export const CATEGORY_META: Record<
   string,
-  { label: string; labelHi: string; icon: string; color: string; chip: string }
+  { label: string; labelHi: string; mark: string; chip: string }
 > = {
   scholarship: {
-    label: "Scholarships",
+    label: "Scholarship",
     labelHi: "छात्रवृत्ति",
-    icon: "🎓",
-    color: "amber",
-    chip: "bg-amber-100 text-amber-900 border-amber-200",
+    mark: "SCH",
+    chip: "bg-background text-primary border-primary",
   },
   welfare: {
-    label: "Welfare",
-    labelHi: "कल्याण",
-    icon: "🤝",
-    color: "emerald",
-    chip: "bg-emerald-100 text-emerald-900 border-emerald-200",
+    label: "Welfare Scheme",
+    labelHi: "कल्याण योजना",
+    mark: "WEL",
+    chip: "bg-background text-primary border-primary",
   },
   job: {
-    label: "Jobs & Skill",
-    labelHi: "नौकरी व कौशल",
-    icon: "💼",
-    color: "rose",
-    chip: "bg-rose-100 text-rose-900 border-rose-200",
+    label: "Employment & Skill",
+    labelHi: "रोज़गार व कौशल",
+    mark: "JOB",
+    chip: "bg-background text-primary border-primary",
   },
 };

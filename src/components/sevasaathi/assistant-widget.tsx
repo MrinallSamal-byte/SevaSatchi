@@ -5,7 +5,6 @@ import {
   MessageCircle,
   X,
   Send,
-  Sparkles,
   Loader2,
   Mic,
   Square,
@@ -13,7 +12,6 @@ import {
 import { useSeva, t, type Lang } from "@/lib/store";
 import type { SerializedScheme } from "@/lib/scheme";
 import { askAssistant, transcribeAudio } from "@/lib/api";
-import { Button } from "@/components/ui/button";
 import { toast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 
@@ -57,8 +55,8 @@ export function AssistantWidget({
 
   const greeting =
     lang === "hi"
-      ? "नमस्ते! मैं साथी हूँ 🙏 आप सरकारी योजना, छात्रवृत्ति या नौकरी के बारे में कुछ भी पूछ सकते हैं। मैं आसान शब्दों में जवाब दूँगा।"
-      : "Hello! I'm Saathi 🙏 Ask me anything about government schemes, scholarships or jobs. I'll reply in simple words.";
+      ? "नमस्कार। यह सेवासाथी सहायता डेस्क है। आप सरकारी योजनाओं, छात्रवृत्तियों एवं रोज़गार कार्यक्रमों से संबंधित कोई भी प्रश्न पूछ सकते हैं। उत्तर सरल भाषा में दिया जाएगा।"
+      : "Greetings. This is the SevaSaathi Help Desk. You may ask any question regarding government schemes, scholarships, or employment programmes. Responses will be provided in plain language.";
 
   useEffect(() => {
     if (scrollRef.current) {
@@ -91,8 +89,8 @@ export function AssistantWidget({
           role: "assistant",
           content:
             lang === "hi"
-              ? "माफ़ कीजिए, अभी जवाब नहीं दे पा रहा। थोड़ी देर बाद कोशिश करें या नज़दीकी CSC जाएँ।"
-              : "Sorry, I can't reply right now. Please try again shortly or visit your nearest CSC.",
+              ? "क्षमा करें, उत्तर देने में तकनीकी समस्या उत्पन्न हुई है। कृपया कुछ समय पश्चात पुनः प्रयास करें अथवा निकटतम सीएससी केंद्र से संपर्क करें।"
+              : "We apologise — a technical issue has occurred. Please try again shortly, or contact your nearest Common Service Centre (CSC).",
         },
       ]);
     } finally {
@@ -174,92 +172,79 @@ export function AssistantWidget({
 
   return (
     <>
-      {/* Floating toggle button */}
+      {/* Help Desk toggle — formal square navy button */}
       <button
         type="button"
         onClick={() => onOpenChange(!open)}
-        className="fixed bottom-5 right-5 z-50 flex h-14 w-14 items-center justify-center rounded-full bg-saffron-gradient text-white shadow-lg shadow-primary/30 transition-transform hover:scale-105 focus:outline-none focus-visible:ring-4 focus-visible:ring-primary/30"
-        aria-label={t("Open Saathi assistant", "साथी सहायक खोलें", lang)}
+        className="gov-btn fixed bottom-5 right-5 z-50 flex items-center gap-2 border border-primary bg-primary px-4 py-3 text-sm font-bold uppercase tracking-wide text-primary-foreground no-underline hover:bg-primary/90 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+        aria-label={t("Open Help Desk", "सहायता डेस्क खोलें", lang)}
         aria-expanded={open}
       >
-        {open ? <X className="h-6 w-6" aria-hidden /> : <MessageCircle className="h-6 w-6" aria-hidden />}
-        {!open && (
-          <span className="absolute -right-0.5 -top-0.5 flex h-3 w-3">
-            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-accent opacity-75" />
-            <span className="relative inline-flex h-3 w-3 rounded-full bg-accent" />
-          </span>
-        )}
+        {open ? <X className="h-4 w-4" aria-hidden /> : <MessageCircle className="h-4 w-4" aria-hidden />}
+        <span className="hidden sm:inline">{t("Help Desk", "सहायता डेस्क", lang)}</span>
       </button>
 
-      {/* Chat panel */}
+      {/* Help Desk panel */}
       {open && (
         <div
-          className="fixed bottom-24 right-3 z-50 flex h-[70vh] max-h-[560px] w-[94vw] max-w-sm flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-2xl animate-seva-rise sm:right-5"
+          className="gov-section fixed bottom-20 right-3 z-50 flex h-[70vh] max-h-[560px] w-[94vw] max-w-sm flex-col overflow-hidden rounded-none shadow-2xl animate-gov-fade sm:right-5"
           role="dialog"
-          aria-label={t("Saathi assistant", "साथी सहायक", lang)}
+          aria-label={t("Help Desk", "सहायता डेस्क", lang)}
         >
           {/* Header */}
-          <div className="flex items-center gap-3 bg-saffron-gradient px-4 py-3 text-white">
-            <span className="grid h-9 w-9 place-items-center rounded-full bg-white/20 text-lg" aria-hidden>
-              🙏
-            </span>
+          <div className="gov-masthead flex items-center gap-3 px-4 py-3">
             <div className="min-w-0 flex-1">
-              <p className="text-sm font-bold leading-tight">
-                {t("Saathi — your helper", "साथी — आपका सहायक", lang)}
+              <p className="font-serif text-sm font-bold leading-tight">
+                {t("Help Desk — SevaSaathi", "सहायता डेस्क — सेवासाथी", lang)}
               </p>
-              <p className="truncate text-[11px] text-white/80">
+              <p className="truncate text-[11px] text-primary-foreground/80">
                 {contextScheme
                   ? (lang === "hi" && contextScheme.titleHi ? contextScheme.titleHi : contextScheme.title)
-                  : t("Ask about any scheme", "किसी भी योजना के बारे में पूछें", lang)}
+                  : t("Assistance on schemes and applications", "योजनाओं एवं आवेदनों पर सहायता", lang)}
               </p>
             </div>
             <button
               type="button"
               onClick={() => onOpenChange(false)}
-              className="rounded-full p-1 text-white/90 hover:bg-white/20"
+              className="p-1 text-primary-foreground/90 hover:bg-primary-foreground/15"
               aria-label={t("Close", "बंद करें", lang)}
             >
               <X className="h-5 w-5" aria-hidden />
             </button>
           </div>
 
-          {/* Messages — announced to screen readers as they arrive */}
+          {/* Messages */}
           <div
             ref={scrollRef}
-            className="scroll-slim flex-1 space-y-3 overflow-y-auto bg-secondary/30 p-3"
+            className="scroll-slim flex-1 space-y-2 overflow-y-auto border-x border-border bg-secondary/30 p-3"
             aria-live="polite"
-            aria-label={t("Conversation", "बातचीत", lang)}
+            aria-label={t("Conversation", "वार्तालाप", lang)}
           >
-            {/* Greeting bubble */}
+            {/* Greeting */}
             <div className="flex gap-2">
-              <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-primary/15 text-sm" aria-hidden>
-                🙏
-              </span>
-              <div className="max-w-[80%] whitespace-pre-wrap rounded-2xl rounded-tl-sm border border-border bg-card px-3 py-2 text-sm text-foreground shadow-sm">
+              <span className="gov-mark mt-0.5 shrink-0">HD</span>
+              <div className="max-w-[80%] whitespace-pre-wrap border border-border bg-card px-3 py-2 text-sm text-foreground">
                 {greeting}
               </div>
             </div>
 
             {messages.map((m, i) => (
-              <div
-                key={i}
-                className={cn("flex gap-2", m.role === "user" && "flex-row-reverse")}
-              >
+              <div key={i} className={cn("flex gap-2", m.role === "user" && "flex-row-reverse")}>
                 <span
                   className={cn(
-                    "grid h-7 w-7 shrink-0 place-items-center rounded-full text-sm",
-                    m.role === "user" ? "bg-accent/20" : "bg-primary/15"
+                    "gov-mark mt-0.5 shrink-0",
+                    m.role === "user" ? "border-accent text-accent" : ""
                   )}
                   aria-hidden
                 >
-                  {m.role === "user" ? "🧑" : "🤖"}
+                  {m.role === "user" ? (lang === "hi" ? "आप" : "YOU") : "HD"}
                 </span>
                 <div
                   className={cn(
-                    "max-w-[82%] whitespace-pre-wrap rounded-2xl px-3 py-2 text-sm shadow-sm",
+                    "max-w-[82%] whitespace-pre-wrap px-3 py-2 text-sm",
                     m.role === "user"
-                      ? "rounded-tr-sm bg-accent text-accent-foreground"
-                      : "rounded-tl-sm border border-border bg-card text-foreground"
+                      ? "border border-accent bg-accent/10 text-foreground"
+                      : "border border-border bg-card text-foreground"
                   )}
                 >
                   {m.content}
@@ -269,30 +254,28 @@ export function AssistantWidget({
 
             {sending && (
               <div className="flex gap-2">
-                <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-primary/15 text-sm" aria-hidden>
-                  🤖
-                </span>
-                <div className="rounded-2xl rounded-tl-sm border border-border bg-card px-3 py-2 text-sm text-muted-foreground">
+                <span className="gov-mark mt-0.5 shrink-0" aria-hidden>HD</span>
+                <div className="border border-border bg-card px-3 py-2 text-sm text-muted-foreground">
                   <Loader2 className="h-4 w-4 animate-spin" aria-hidden />{" "}
-                  {t("Saathi is typing…", "साथी लिख रहा है…", lang)}
+                  {t("Please wait…", "कृपया प्रतीक्षा करें…", lang)}
                 </div>
               </div>
             )}
 
-            {/* Suggestions (only before first user message) */}
+            {/* Suggested queries (only before first user message) */}
             {messages.length === 0 && (
-              <div className="space-y-1.5 pt-1">
-                <p className="px-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-                  {t("Try asking", "पूछकर देखें", lang)}
+              <div className="space-y-1 pt-1">
+                <p className="px-1 text-[11px] font-bold uppercase tracking-wide text-muted-foreground">
+                  {t("Suggested queries", "सुझाए गए प्रश्न", lang)}
                 </p>
                 {suggestions.map((s, i) => (
                   <button
                     key={i}
                     type="button"
                     onClick={() => send(s)}
-                    className="flex w-full items-center gap-2 rounded-xl border border-border bg-card px-3 py-2 text-left text-xs text-foreground hover:border-primary/40 hover:bg-secondary/50"
+                    className="flex w-full items-start gap-2 border border-border bg-card px-3 py-2 text-left text-xs text-foreground no-underline hover:bg-secondary"
                   >
-                    <Sparkles className="h-3.5 w-3.5 shrink-0 text-primary" aria-hidden />
+                    <span className="mt-1 inline-block h-1 w-1 shrink-0 bg-primary" aria-hidden />
                     <span className="line-clamp-2">{s}</span>
                   </button>
                 ))}
@@ -306,7 +289,7 @@ export function AssistantWidget({
               e.preventDefault();
               send(input);
             }}
-            className="flex items-center gap-2 border-t border-border bg-card p-2.5"
+            className="flex items-center gap-2 border border-border bg-card p-2.5"
           >
             <input
               ref={inputRef}
@@ -314,47 +297,45 @@ export function AssistantWidget({
               onChange={(e) => setInput(e.target.value)}
               placeholder={
                 transcribing
-                  ? t("Listening…", "सुन रहा हूँ…", lang)
+                  ? t("Listening…", "सुन रहा है…", lang)
                   : recording
-                  ? t("Recording… tap stop when done", "रिकॉर्ड हो रहा… खत्म पर स्टॉप दबाएँ", lang)
-                  : t("Type or speak your question…", "सवाल लिखें या बोलें…", lang)
+                  ? t("Recording — tap stop when finished", "रिकॉर्डिंग — समाप्त होने पर स्टॉप दबाएँ", lang)
+                  : t("Type your query…", "अपना प्रश्न लिखें…", lang)
               }
-              className="min-w-0 flex-1 rounded-full border border-border bg-background px-4 py-2.5 text-sm outline-none focus:border-primary focus-visible:ring-2 focus-visible:ring-primary/30"
-              aria-label={t("Your question", "आपका सवाल", lang)}
+              className="min-w-0 flex-1 border border-border bg-background px-3 py-2.5 text-sm outline-none focus:border-primary"
+              aria-label={t("Your query", "आपका प्रश्न", lang)}
             />
             {micSupported && (
-              <Button
+              <button
                 type="button"
-                size="icon"
                 onClick={recording ? stopRecording : startRecording}
                 disabled={sending || transcribing}
                 className={cn(
-                  "touch-lg h-11 w-11 shrink-0 rounded-full",
+                  "gov-btn flex h-10 w-10 shrink-0 items-center justify-center border text-sm font-semibold",
                   recording
-                    ? "animate-pulse bg-destructive text-white hover:bg-destructive/90"
-                    : "border border-border bg-card text-foreground hover:bg-secondary"
+                    ? "border-destructive bg-destructive text-white"
+                    : "border-border bg-card text-foreground hover:bg-secondary"
                 )}
-                aria-label={recording ? t("Stop recording", "रिकॉर्डिंग रोकें", lang) : t("Speak your question", "अपना सवाल बोलें", lang)}
+                aria-label={recording ? t("Stop recording", "रिकॉर्डिंग रोकें", lang) : t("Speak your query", "अपना प्रश्न बोलें", lang)}
                 aria-pressed={recording}
               >
                 {transcribing ? (
-                  <Loader2 className="h-5 w-5 animate-spin" aria-hidden />
+                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
                 ) : recording ? (
                   <Square className="h-4 w-4 fill-current" aria-hidden />
                 ) : (
-                  <Mic className="h-5 w-5" aria-hidden />
+                  <Mic className="h-4 w-4" aria-hidden />
                 )}
-              </Button>
+              </button>
             )}
-            <Button
+            <button
               type="submit"
-              size="icon"
               disabled={sending || !input.trim()}
-              className="touch-lg h-11 w-11 shrink-0 rounded-full bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-40"
+              className="gov-btn flex h-10 w-10 shrink-0 items-center justify-center border border-primary bg-primary text-primary-foreground disabled:opacity-40"
               aria-label={t("Send", "भेजें", lang)}
             >
-              {sending ? <Loader2 className="h-5 w-5 animate-spin" aria-hidden /> : <Send className="h-5 w-5" aria-hidden />}
-            </Button>
+              {sending ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Send className="h-4 w-4" aria-hidden />}
+            </button>
           </form>
         </div>
       )}
