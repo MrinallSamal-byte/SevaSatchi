@@ -114,6 +114,47 @@ export async function fetchSearch(q: string, num = 8): Promise<SearchResult[]> {
   return data.results;
 }
 
+/**
+ * Real-time web search as the user types.
+ * - Abortable: pass an AbortSignal so stale in-flight requests are cancelled
+ *   when the user keeps typing.
+ * - Cached: identical recent queries reuse their result within the session
+ *   (cheap LRU, avoids hammering the search API on every keystroke).
+ */
+const searchCache = new Map<string, { results: SearchResult[]; at: number }>();
+const SEARCH_CACHE_MS = 5 * 60 * 1000; // 5 minutes
+
+export async function fetchSearchLive(
+  q: string,
+  num = 8,
+  signal?: AbortSignal
+): Promise<SearchResult[]> {
+  const key = `${q.trim().toLowerCase()}|${num}`;
+  const cached = searchCache.get(key);
+  if (cached && Date.now() - cached.at < SEARCH_CACHE_MS) {
+    return cached.results;
+  }
+  const res = await fetch(
+    `/api/search?q=${encodeURIComponent(q.trim())}&num=${num}`,
+    { signal }
+  );
+  if (!res.ok) {
+    const e = await res.json().catch(() => ({}));
+    throw new Error((e as { error?: string }).error ?? "Search failed");
+  }
+  const data = (await res.json()) as SearchResponse;
+  if (!data.success) {
+    throw new Error(data.error ?? "Search failed");
+  }
+  searchCache.set(key, { results: data.results, at: Date.now() });
+  // Keep the cache small.
+  if (searchCache.size > 40) {
+    const firstKey = searchCache.keys().next().value;
+    if (firstKey) searchCache.delete(firstKey);
+  }
+  return data.results;
+}
+
 /** Fetch TTS audio bytes for a piece of text. Returns a blob URL. */
 export async function fetchTts(text: string, speed = 0.95): Promise<string> {
   const res = await fetch(`/api/tts`, {

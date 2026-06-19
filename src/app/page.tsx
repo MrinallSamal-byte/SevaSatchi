@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import dynamic from "next/dynamic";
 import {
-  Search,
   Loader2,
   GraduationCap,
   Hammer,
@@ -13,7 +12,6 @@ import {
   ShieldCheck,
   Wifi,
   Phone,
-  ArrowRight,
 } from "lucide-react";
 import { useSeva, t } from "@/lib/store";
 import { useTtsPlayer } from "@/hooks/use-tts-player";
@@ -23,10 +21,10 @@ import { Header } from "@/components/sevasaathi/header";
 import { SchemeCard } from "@/components/sevasaathi/scheme-card";
 import { SchemeDetailDialog } from "@/components/sevasaathi/scheme-detail-dialog";
 import { EligibilityWizard } from "@/components/sevasaathi/eligibility-wizard";
+import { HeroLiveSearch } from "@/components/sevasaathi/hero-live-search";
 import { MyApplications } from "@/components/sevasaathi/my-applications";
 import { PrivacyNotice } from "@/components/sevasaathi/privacy-notice";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 
 // Lazy-load below-the-fold, JS-heavy widgets to keep first paint fast on 2G.
@@ -125,7 +123,6 @@ export default function Home() {
 
   const [category, setCategory] = useState<string>("all");
   const [profileId, setProfileId] = useState<string>("all");
-  const [q, setQ] = useState("");
 
   const [selected, setSelected] = useState<SerializedScheme | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -174,27 +171,12 @@ export default function Home() {
   const profile = PROFILES.find((p) => p.id === profileId) ?? PROFILES[0];
 
   const filtered = useMemo(() => {
-    const ql = q.trim().toLowerCase();
     return schemes.filter((s) => {
       if (category !== "all" && s.category !== category) return false;
       if (!profile.match(s)) return false;
-      if (ql) {
-        const hay = [
-          s.title,
-          s.titleHi ?? "",
-          s.description,
-          s.benefit,
-          s.audience,
-          s.ministry,
-          s.state,
-        ]
-          .join(" ")
-          .toLowerCase();
-        if (!hay.includes(ql)) return false;
-      }
       return true;
     });
-  }, [schemes, category, profile, q]);
+  }, [schemes, category, profile]);
 
   const featured = useMemo(
     () => schemes.filter((s) => s.featured).slice(0, 4),
@@ -280,28 +262,8 @@ export default function Home() {
                 )}
               </p>
 
-              {/* Search */}
-              <div className="mt-5 flex flex-col gap-2 sm:flex-row">
-                <div className="relative flex-1">
-                  <Search className="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-foreground/60" aria-hidden />
-                  <Input
-                    value={q}
-                    onChange={(e) => setQ(e.target.value)}
-                    placeholder={t("Search schemes, e.g. scholarship, e-SHRAM, Mudra…", "योजना खोजें, जैसे छात्रवृत्ति, ई-श्रम, मुद्रा…", lang)}
-                    className="touch-lg h-12 rounded-xl border-0 bg-white pl-10 text-base text-foreground shadow-lg placeholder:text-foreground/50"
-                    aria-label={t("Search schemes", "योजना खोजें", lang)}
-                  />
-                </div>
-                <Button
-                  onClick={() => {
-                    document.getElementById("scheme-list")?.scrollIntoView({ behavior: "smooth" });
-                  }}
-                  className="touch-lg h-12 gap-2 rounded-xl bg-foreground px-5 font-bold text-background hover:bg-foreground/90"
-                >
-                  {t("Browse", "देखें", lang)}
-                  <ArrowRight className="h-4 w-4" aria-hidden />
-                </Button>
-              </div>
+              {/* Live web search — real-time results as the user types */}
+              <HeroLiveSearch />
 
               {/* Trust badges */}
               <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-white/90">
@@ -438,7 +400,6 @@ export default function Home() {
                 variant="outline"
                 className="mt-4 rounded-xl"
                 onClick={() => {
-                  setQ("");
                   setCategory("all");
                   setProfileId("all");
                 }}

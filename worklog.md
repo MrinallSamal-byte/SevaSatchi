@@ -68,3 +68,21 @@ Stage Summary:
 - New trust/safety: lastVerifiedAt + report-outdated, RAG anti-hallucination, Aadhaar-safety prompt rules, DPDP privacy notice, CSP + security headers, rate limiting on all AI routes.
 - New infra: PWA (manifest + SW + icons) for offline-first on 2G, edge-cached scheme data, sitemap/robots/JSON-LD for SEO.
 - Browser-verified: eligibility wizard full flow, RAG assistant reply, read-aloud removed from chatbot+dialog, font-size + high-contrast toggles, privacy banner, manifest + SW registration, security headers, cache headers, sitemap+robots, mobile sticky footer (gap=0), VLM-confirmed clean mobile + desktop rendering.
+
+---
+Task ID: 13 (round 3)
+Agent: Z.ai Code (main)
+Task: Reference https://sevasaathi.samalmrinall9.workers.dev/ and implement real-time web search as the user types (no static search options for the user to pick from).
+
+Work Log:
+- Inspected the reference site with Agent Browser: it has a header search box + an intake-form flow, but its search actually filters local mock data (js/mock-data.js) — no live web calls on typing. So the user's ask was to genuinely improve on it: implement real-time live-web search as the user types, with no static quick-query chips.
+- Added `fetchSearchLive()` to src/lib/api.ts: abortable (Accepts AbortSignal so stale in-flight requests cancel when the user keeps typing) + a 5-min per-session LRU cache (max 40 entries) to avoid re-hitting the search API on repeated keystrokes/backspacing.
+- Rewrote SearchPanel (src/components/sevasaathi/search-panel.tsx): debounced (650ms) real-time web search as the user types, min 3 chars, AbortController cancellation, request-token guard (activeQueryRef) so stale async results can't overwrite newer ones, clear (X) button, live status line ("Searching the web for '…'…" / "N live results for '…'"), aria-live results list, and an empty state. Removed all static quick-query buttons (QUICK_QUERIES_EN/HI arrays deleted).
+- New HeroLiveSearch component (src/components/sevasaathi/hero-live-search.tsx): the hero search box now does real-time live-web search with a results dropdown (role=listbox) appearing under the input as the user types. Same debounce/abort/cache logic. Dropdown closes on outside-click or Escape, has a "See full results & refine →" link that scrolls to the full SearchPanel. Replaced the old hero search that only filtered the local scheme grid.
+- Page (src/app/page.tsx): removed the local `q` search state and its grid-filter logic (the hero now does live web search; local narrowing still works via category tabs + profile filters). Cleaned up now-unused Input/Search/ArrowRight imports. Kept the Browse button behaviour inside HeroLiveSearch ("Browse all" scrolls to live-search section).
+- Lint: clean (0 errors). Dev log: only 200s, no runtime errors.
+
+Stage Summary:
+- Real-time live-web search shipped, both in the hero (dropdown) and the main SearchPanel (inline list). As the user types (≥3 chars, 650ms debounce), results stream in from /api/search (which uses the z-ai-web-dev-sdk web_search function and surfaces official .gov.in/.nic.in sources first). Stale requests are aborted; repeated queries hit a 5-min cache.
+- Static quick-query option chips removed from the SearchPanel entirely (per the user's request). The hero no longer filters only local data — it now does genuine live web search.
+- Browser-verified end-to-end: typing "pm vishwakarma" → live dropdown with pmvishwakarma.gov.in results; rapid typing "scholar"→"scholarship" → only final query shown (abort works); SearchPanel typing "e-shram registration" → 8 live results from eshram.gov.in; "nsp scholarship" → National Scholarship Portal; clear (X) button empties input + closes dropdown; mobile (375px) live dropdown renders cleanly. VLM confirmed: "saffron hero… dropdown shows 'Live web results for' with official .gov.in links… clean and mobile-friendly."
