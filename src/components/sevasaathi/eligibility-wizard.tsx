@@ -357,9 +357,8 @@ export function EligibilityWizard({ schemes, loading, onOpen }: Props) {
                     const title = lang === "hi" && s.titleHi ? s.titleHi : s.title;
                     return (
                       <li key={s.id}>
-                        <button
-                          type="button"
-                          onClick={() => onOpen(s)}
+                        <a
+                          href={`/schemes/${s.slug}`}
                           className="flex w-full items-center gap-3 border border-border bg-card p-3 text-left no-underline hover:bg-secondary"
                         >
                           <span className="gov-mark shrink-0">{String(i + 1).padStart(2, "0")}</span>
@@ -379,7 +378,7 @@ export function EligibilityWizard({ schemes, loading, onOpen }: Props) {
                             )}
                           </span>
                           <ArrowRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
-                        </button>
+                        </a>
                       </li>
                     );
                   })}

@@ -14,6 +14,7 @@ datasource db {
 /// A government scholarship / welfare scheme / job-support opportunity.
 model Scheme {
   id            String   @id @default(cuid())
+  slug          String   @unique
   title         String
   titleHi       String?
   category      String // scholarship | welfare | job
@@ -34,29 +35,107 @@ model Scheme {
   portalUrl   String
   portalName  String
   deadline    String?
+  /// Machine-readable deadline (for reminder computation). Null = rolling/open all year.
+  deadlineDate DateTime?
   icon        String // emoji glyph used on cards
   featured    Boolean @default(false)
   /// When SevaSaathi last verified this scheme's details against the official portal (E-E-A-T trust signal).
   lastVerifiedAt DateTime @default(now())
   createdAt   DateTime @default(now())
 
-  applications Application[]
+  applications   Application[]
+  documentUploads Document[] @relation("SchemeDocumentUploads")
 }
 
 /// A user's in-progress application for a scheme (keyed by browser session).
 model Application {
   id             String   @id @default(cuid())
   sessionId      String
+  /// Optional once OTP login ships; links to a User if the citizen signed in.
+  userId         String?
+  user           User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
   schemeId       String
   scheme         Scheme   @relation(fields: [schemeId], references: [id], onDelete: Cascade)
   currentStep    Int      @default(0)
   /// JSON array of completed step indices
   completedSteps String   @default("[]")
-  status         String   @default("not_started") // not_started | in_progress | submitted
+  status         String   @default("not_started") // not_started | in_progress | submitted | under_review | approved | rejected | document_requested
+  /// Reference number pasted from the official portal (for status tracking).
+  referenceNumber String?
+  /// JSON array of { status, at, note } status timeline entries.
+  statusHistory  String   @default("[]")
+  /// Whether the citizen opted in to deadline reminders.
+  reminderOptIn  Boolean  @default(false)
   applicantName  String?
+  applicantPhone String?
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
 
   @@unique([sessionId, schemeId])
   @@index([sessionId])
+  @@index([userId])
+}
+
+/// Registered citizen (phone-OTP auth). Anonymous users stay on sessionId only.
+model User {
+  id        String   @id @default(cuid())
+  phone     String   @unique
+  name      String?
+  role      String   @default("citizen") // citizen | caseworker
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  applications Application[]
+  documents    Document[]
+}
+
+/// One-time passwords for phone-OTP login.
+model Otp {
+  id        String   @id @default(cuid())
+  phone     String
+  code      String
+  /// SHA-256 hash of the code; the raw code is never stored.
+  codeHash  String
+  expiresAt DateTime
+  consumed  Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@index([phone, expiresAt])
+}
+
+/// Anonymous, cookieless analytics events (GDPR/DPDP-friendly: no PII).
+model Event {
+  id        String   @id @default(cuid())
+  name      String // e.g. wizard_started, scheme_opened, step_completed, submitted
+  /// JSON properties bag (sessionId, schemeId, step, etc.) — no PII.
+  props     String   @default("{}")
+  sessionId String?
+  createdAt DateTime @default(now())
+
+  @@index([name, createdAt])
+  @@index([sessionId])
+}
+
+/// Uploaded documents (document vault). Stored as base64 data URL for MVP.
+model Document {
+  id        String   @id @default(cuid())
+  /// Owned by a session (anonymous) or a user (signed in).
+  sessionId String?
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  schemeId  String?
+  scheme    Scheme?  @relation("SchemeDocumentUploads", fields: [schemeId], references: [id], onDelete: Cascade)
+  docType   String // e.g. "caste_certificate", "income_certificate", "aadhaar", "photo"
+  label     String
+  /// base64 data URL of the uploaded image/PDF.
+  dataUrl   String
+  /// VLM verification result: "verified" | "insufficient" | "unchecked"
+  verifyStatus String @default("unchecked")
+  /// VLM verification note (what the model said).
+  verifyNote String?
+  verifiedAt DateTime?
+  createdAt DateTime @default(now())
+
+  @@index([sessionId])
+  @@index([userId])
 }

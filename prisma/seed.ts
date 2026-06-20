@@ -926,17 +926,27 @@ async function main() {
 
   // Wipe existing data so re-seeding is idempotent.
   await db.application.deleteMany();
+  await db.document.deleteMany();
+  await db.event.deleteMany();
+  await db.otp.deleteMany();
+  await db.user.deleteMany();
   await db.scheme.deleteMany();
 
   // Stagger recent verification dates (within the last ~60 days) for trust signal.
   const now = Date.now();
+  // Compute a future deadline ~45 days from now for schemes with a deadline window.
+  const futureDeadline = new Date(now + 45 * 24 * 60 * 60 * 1000);
   for (let i = 0; i < schemes.length; i++) {
     const s = schemes[i];
     const daysAgo = (i % 30) + 1; // 1..30 days ago, cycling
     const lastVerifiedAt = new Date(now - daysAgo * 24 * 60 * 60 * 1000);
+    // Set a machine-readable deadline for schemes that have a deadline window
+    // (open-all-year schemes stay null).
+    const hasDeadline = s.deadline && !/open all year/i.test(s.deadline);
     await db.scheme.create({
       data: {
         title: s.title,
+        slug: slugify(s.title),
         titleHi: s.titleHi,
         category: s.category,
         ministry: s.ministry,
@@ -953,6 +963,7 @@ async function main() {
         portalUrl: s.portalUrl,
         portalName: s.portalName,
         deadline: s.deadline ?? null,
+        deadlineDate: hasDeadline ? futureDeadline : null,
         icon: s.icon,
         featured: s.featured ?? false,
         lastVerifiedAt,
@@ -961,6 +972,15 @@ async function main() {
   }
 
   console.log(`Seeded ${schemes.length} schemes.`);
+}
+
+/** URL-safe slug from a title. */
+function slugify(t: string): string {
+  return t
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 80);
 }
 
 main()

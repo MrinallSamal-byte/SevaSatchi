@@ -10,6 +10,7 @@ export type SchemeStep = {
 /** Shape the raw DB row into a client-friendly object with parsed JSON. */
 export type SerializedScheme = {
   id: string;
+  slug: string;
   title: string;
   titleHi: string | null;
   category: string;
@@ -27,21 +28,28 @@ export type SerializedScheme = {
   portalUrl: string;
   portalName: string;
   deadline: string | null;
+  deadlineDate: string | null; // ISO date string for reminder computation
   icon: string;
   featured: boolean;
   lastVerifiedAt: string; // ISO date string
 };
 
+export type StatusEntry = { status: string; at: string; note?: string };
+
 export type SerializedApplication = {
   id: string;
   sessionId: string;
   schemeId: string;
+  schemeSlug: string;
   schemeTitle: string;
   schemeIcon: string;
   schemeCategory: string;
   currentStep: number;
   completedSteps: number[];
   status: string;
+  statusHistory: StatusEntry[];
+  referenceNumber: string | null;
+  reminderOptIn: boolean;
   applicantName: string | null;
   updatedAt: string;
 };
@@ -58,6 +66,7 @@ function safeParse<T>(raw: string | null | undefined, fallback: T): T {
 export function serializeScheme(s: Scheme): SerializedScheme {
   return {
     id: s.id,
+    slug: s.slug,
     title: s.title,
     titleHi: s.titleHi,
     category: s.category,
@@ -75,6 +84,7 @@ export function serializeScheme(s: Scheme): SerializedScheme {
     portalUrl: s.portalUrl,
     portalName: s.portalName,
     deadline: s.deadline,
+    deadlineDate: s.deadlineDate ? s.deadlineDate.toISOString() : null,
     icon: s.icon,
     featured: s.featured,
     lastVerifiedAt: s.lastVerifiedAt.toISOString(),
@@ -86,12 +96,16 @@ export function serializeApplication(a: Application & { scheme?: Scheme | null }
     id: a.id,
     sessionId: a.sessionId,
     schemeId: a.schemeId,
+    schemeSlug: a.scheme?.slug ?? "",
     schemeTitle: a.scheme?.title ?? "Scheme",
     schemeIcon: a.scheme?.icon ?? "📋",
     schemeCategory: a.scheme?.category ?? "",
     currentStep: a.currentStep,
     completedSteps: safeParse<number[]>(a.completedSteps, []),
     status: a.status,
+    statusHistory: safeParse<StatusEntry[]>(a.statusHistory, []),
+    referenceNumber: a.referenceNumber,
+    reminderOptIn: a.reminderOptIn,
     applicantName: a.applicantName,
     updatedAt: a.updatedAt.toISOString(),
   };

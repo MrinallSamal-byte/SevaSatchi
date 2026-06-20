@@ -75,13 +75,12 @@ export function MyApplications({ applications, loading, schemes, onReopen }: Pro
                   <tr key={app.id} className="animate-gov-fade">
                     <td className="text-sm">{String(i + 1).padStart(2, "0")}</td>
                     <td>
-                      <button
-                        type="button"
-                        onClick={() => scheme && onReopen(scheme)}
+                      <a
+                        href={`/schemes/${app.schemeSlug}`}
                         className="text-left font-semibold text-primary underline underline-offset-2 hover:decoration-2"
                       >
                         {app.schemeTitle}
-                      </button>
+                      </a>
                     </td>
                     <td className="text-sm">
                       <span className="gov-mark">{meta?.mark ?? "—"}</span>
@@ -107,6 +106,11 @@ export function MyApplications({ applications, loading, schemes, onReopen }: Pro
                         </span>
                       ) : (
                         <span className="text-muted-foreground">{t("Not started", "प्रारंभ नहीं", lang)}</span>
+                      )}
+                      {app.referenceNumber && (
+                        <span className="mt-0.5 block text-[10px] text-muted-foreground">
+                          {t("Ref", "संदर्भ")}: {app.referenceNumber}
+                        </span>
                       )}
                     </td>
                   </tr>

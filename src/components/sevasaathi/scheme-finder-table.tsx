@@ -23,12 +23,19 @@ const CATEGORIES = [
 export function SchemeFinderTable({ schemes, loading, onOpen }: Props) {
   const { lang } = useSeva();
   const [category, setCategory] = useState<string>("all");
+  const [stateFilter, setStateFilter] = useState<string>("all");
   const [q, setQ] = useState("");
 
   const rows = useMemo(() => {
     const ql = q.trim().toLowerCase();
     return schemes.filter((s) => {
       if (category !== "all" && s.category !== category) return false;
+      if (stateFilter !== "all") {
+        // "All India" schemes always match; otherwise the scheme's state must include the filter.
+        if (!s.state.toLowerCase().includes("all india") && !s.state.toLowerCase().includes(stateFilter.toLowerCase())) {
+          return false;
+        }
+      }
       if (ql) {
         const hay = [s.title, s.titleHi ?? "", s.audience, s.ministry, s.benefit, s.state]
           .join(" ")
@@ -37,7 +44,17 @@ export function SchemeFinderTable({ schemes, loading, onOpen }: Props) {
       }
       return true;
     });
-  }, [schemes, category, q]);
+  }, [schemes, category, stateFilter, q]);
+
+  // Build the state list from the schemes' states.
+  const STATES = useMemo(() => {
+    const set = new Set<string>();
+    for (const s of schemes) {
+      if (s.state.toLowerCase().includes("all india")) continue;
+      set.add(s.state);
+    }
+    return Array.from(set).sort();
+  }, [schemes]);
 
   const today = new Date().toLocaleDateString(lang === "hi" ? "en-GB" : "en-GB", {
     day: "2-digit",
@@ -104,6 +121,19 @@ export function SchemeFinderTable({ schemes, loading, onOpen }: Props) {
               </option>
             ))}
           </select>
+          <select
+            value={stateFilter}
+            onChange={(e) => setStateFilter(e.target.value)}
+            className="gov-btn h-10 border border-border bg-background px-3 text-sm font-medium text-foreground"
+            aria-label={t("Filter by state", "राज्य से फ़िल्टर करें", lang)}
+          >
+            <option value="all">{t("All states", "सभी राज्य", lang)}</option>
+            {STATES.map((st) => (
+              <option key={st} value={st}>
+                {st}
+              </option>
+            ))}
+          </select>
         </div>
       </div>
 
@@ -133,6 +163,7 @@ export function SchemeFinderTable({ schemes, loading, onOpen }: Props) {
             onClick={() => {
               setQ("");
               setCategory("all");
+              setStateFilter("all");
             }}
             className="gov-btn mt-2 text-sm font-semibold text-primary underline"
           >
@@ -162,13 +193,12 @@ export function SchemeFinderTable({ schemes, loading, onOpen }: Props) {
                       <span className="gov-mark">{meta.mark}</span>
                     </td>
                     <td>
-                      <button
-                        type="button"
-                        onClick={() => onOpen(s)}
+                      <a
+                        href={`/schemes/${s.slug}`}
                         className="text-left font-semibold text-primary underline underline-offset-2 hover:decoration-2"
                       >
                         {title}
-                      </button>
+                      </a>
                       {s.featured && (
                         <span className="ml-2 text-[10px] font-semibold uppercase tracking-wide text-accent">
                           {t("Key Scheme", "प्रमुख योजना", lang)}
@@ -180,15 +210,14 @@ export function SchemeFinderTable({ schemes, loading, onOpen }: Props) {
                     <td className="text-sm">{s.audience}</td>
                     <td className="text-sm font-semibold">{s.benefitAmount ?? "—"}</td>
                     <td className="text-right">
-                      <button
-                        type="button"
-                        onClick={() => onOpen(s)}
+                      <a
+                        href={`/schemes/${s.slug}`}
                         className="gov-btn inline-flex items-center gap-0.5 border border-primary bg-primary px-2.5 py-1.5 text-xs font-semibold text-primary-foreground no-underline hover:bg-primary/90"
                         aria-label={t("View details of", "विवरण देखें", lang) + " " + title}
                       >
                         {t("Details", "विवरण", lang)}
                         <ChevronRight className="h-3 w-3" aria-hidden />
-                      </button>
+                      </a>
                     </td>
                   </tr>
                 );

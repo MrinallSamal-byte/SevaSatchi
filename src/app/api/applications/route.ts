@@ -62,6 +62,19 @@ export async function POST(req: NextRequest) {
       : [];
     const status = String(body.status ?? "in_progress");
     const applicantName = body.applicantName ? String(body.applicantName) : null;
+    const referenceNumber = body.referenceNumber ? String(body.referenceNumber) : undefined;
+    const reminderOptIn = typeof body.reminderOptIn === "boolean" ? body.reminderOptIn : undefined;
+    const statusHistory = Array.isArray(body.statusHistory) ? body.statusHistory : undefined;
+
+    const updateData: Record<string, unknown> = {
+      currentStep,
+      completedSteps: JSON.stringify(completedSteps),
+      status,
+      applicantName,
+    };
+    if (referenceNumber !== undefined) updateData.referenceNumber = referenceNumber;
+    if (reminderOptIn !== undefined) updateData.reminderOptIn = reminderOptIn;
+    if (statusHistory !== undefined) updateData.statusHistory = JSON.stringify(statusHistory);
 
     const app = await db.application.upsert({
       where: { sessionId_schemeId: { sessionId, schemeId } },
@@ -72,13 +85,11 @@ export async function POST(req: NextRequest) {
         completedSteps: JSON.stringify(completedSteps),
         status,
         applicantName,
+        referenceNumber: referenceNumber ?? null,
+        reminderOptIn: reminderOptIn ?? false,
+        statusHistory: JSON.stringify(statusHistory ?? []),
       },
-      update: {
-        currentStep,
-        completedSteps: JSON.stringify(completedSteps),
-        status,
-        applicantName,
-      },
+      update: updateData,
       include: { scheme: true },
     });
 

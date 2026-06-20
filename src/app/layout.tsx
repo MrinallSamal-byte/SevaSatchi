@@ -112,6 +112,13 @@ export default function RootLayout({
       <body
         className={`${geistSans.variable} ${geistMono.variable} ${notoSerif.variable} ${notoDevanagari.variable} antialiased bg-background text-foreground`}
       >
+        {/* Skip-to-content link — keyboard accessibility (WCAG 2.4.1). */}
+        <a
+          href="#main-content"
+          className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-[100] focus:border focus:border-primary focus:bg-card focus:px-3 focus:py-1.5 focus:text-sm focus:font-semibold focus:text-primary"
+        >
+          Skip to main content
+        </a>
         <ThemeProvider
           attribute="class"
           defaultTheme="light"

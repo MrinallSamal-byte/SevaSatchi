@@ -87,6 +87,9 @@ export async function saveApplication(input: {
   completedSteps?: number[];
   status?: string;
   applicantName?: string;
+  referenceNumber?: string;
+  reminderOptIn?: boolean;
+  statusHistory?: { status: string; at: string; note?: string }[];
 }): Promise<SerializedApplication> {
   const data = await jfetch<SaveAppResponse>(`/api/applications`, {
     method: "POST",

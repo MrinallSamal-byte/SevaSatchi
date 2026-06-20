@@ -1,22 +1,22 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import dynamic from "next/dynamic";
-import { Loader2 } from "lucide-react";
 import { useSeva, t } from "@/lib/store";
-import { useTtsPlayer } from "@/hooks/use-tts-player";
 import { fetchSchemes, fetchApplications } from "@/lib/api";
+import { setAnalyticsSession, trackEvent } from "@/lib/analytics-client";
 import type { SerializedScheme, SerializedApplication } from "@/lib/scheme";
 import { Header } from "@/components/sevasaathi/header";
 import { SchemeFinderTable } from "@/components/sevasaathi/scheme-finder-table";
-import { SchemeDetailDialog } from "@/components/sevasaathi/scheme-detail-dialog";
 import { EligibilityWizard } from "@/components/sevasaathi/eligibility-wizard";
 import { HeroLiveSearch } from "@/components/sevasaathi/hero-live-search";
 import { MyApplications } from "@/components/sevasaathi/my-applications";
+import { UpcomingDeadlines } from "@/components/sevasaathi/upcoming-deadlines";
+import { DocumentVault } from "@/components/sevasaathi/document-vault";
 import { PrivacyNotice } from "@/components/sevasaathi/privacy-notice";
 import { AshokaChakra } from "@/components/ashoka-chakra";
 
-// Lazy-load below-the-fold, JS-heavy widgets.
+// Lazy-load only the heaviest widgets (assistant + search panel).
 const AssistantWidget = dynamic(
   () => import("@/components/sevasaathi/assistant-widget").then((m) => m.AssistantWidget),
   { ssr: false }
@@ -28,21 +28,18 @@ const SearchPanel = dynamic(
 
 export default function Home() {
   const { lang, sessionId } = useSeva();
-  const tts = useTtsPlayer();
-  const [ttsActiveId, setTtsActiveId] = useState<string | null>(null);
 
-  // Rehydrate persisted prefs on mount.
+  // Rehydrate persisted prefs + init analytics session on mount.
   useEffect(() => {
     void useSeva.persist.rehydrate();
-  }, []);
+    setAnalyticsSession(sessionId);
+    trackEvent("page_view", { page: "home" });
+  }, [sessionId]);
 
   const [schemes, setSchemes] = useState<SerializedScheme[]>([]);
   const [schemesLoading, setSchemesLoading] = useState(true);
   const [apps, setApps] = useState<SerializedApplication[]>([]);
   const [appsLoading, setAppsLoading] = useState(true);
-
-  const [selected, setSelected] = useState<SerializedScheme | null>(null);
-  const [dialogOpen, setDialogOpen] = useState(false);
 
   const [assistantOpen, setAssistantOpen] = useState(false);
   const [assistantScheme, setAssistantScheme] = useState<SerializedScheme | null>(null);
@@ -83,33 +80,10 @@ export default function Home() {
     };
   }, [sessionId]);
 
-  const openScheme = useCallback((s: SerializedScheme) => {
-    setSelected(s);
-    setDialogOpen(true);
-  }, []);
-
-  const onAppSaved = useCallback((app: SerializedApplication) => {
-    setApps((prev) => {
-      const idx = prev.findIndex((a) => a.id === app.id);
-      if (idx >= 0) {
-        const copy = [...prev];
-        copy[idx] = app;
-        return copy;
-      }
-      return [app, ...prev];
-    });
-  }, []);
-
-  const onAskSaathi = useCallback((s: SerializedScheme) => {
+  const onAskSaathi = (s: SerializedScheme) => {
     setAssistantScheme(s);
     setAssistantOpen(true);
-    setDialogOpen(false);
-  }, []);
-
-  const existingApp = useMemo(
-    () => (selected ? apps.find((a) => a.schemeId === selected.id) ?? null : null),
-    [apps, selected]
-  );
+  };
 
   const today = new Date().toLocaleDateString("en-GB", {
     day: "2-digit",
@@ -121,7 +95,7 @@ export default function Home() {
     <div id="top" className="flex min-h-screen flex-col bg-background">
       <Header />
 
-      <main className="flex-1">
+      <main id="main-content" className="flex-1">
         {/* Breadcrumb */}
         <div className="gov-band border-b border-border">
           <div className="mx-auto w-full max-w-6xl px-4 py-1.5 text-xs text-muted-foreground">
@@ -164,14 +138,17 @@ export default function Home() {
         <EligibilityWizard
           schemes={schemes}
           loading={schemesLoading}
-          onOpen={openScheme}
+          onOpen={onAskSaathi as unknown as (s: SerializedScheme) => void}
         />
+
+        {/* Upcoming deadlines */}
+        <UpcomingDeadlines schemes={schemes} />
 
         {/* Scheme directory table */}
         <SchemeFinderTable
           schemes={schemes}
           loading={schemesLoading}
-          onOpen={openScheme}
+          onOpen={onAskSaathi as unknown as (s: SerializedScheme) => void}
         />
 
         {/* My Applications */}
@@ -179,8 +156,11 @@ export default function Home() {
           applications={apps}
           loading={appsLoading}
           schemes={schemes}
-          onReopen={openScheme}
+          onReopen={onAskSaathi as unknown as (s: SerializedScheme) => void}
         />
+
+        {/* Document vault */}
+        <DocumentVault />
 
         {/* Live web search */}
         <SearchPanel />
@@ -219,7 +199,9 @@ export default function Home() {
                   <li><a href="#eligibility" className="text-primary-foreground/85 underline-offset-2 hover:text-primary-foreground hover:underline">{t("Find a Scheme", "योजना खोजें", lang)}</a></li>
                   <li><a href="#scheme-list" className="text-primary-foreground/85 underline-offset-2 hover:text-primary-foreground hover:underline">{t("All Schemes", "सभी योजनाएँ", lang)}</a></li>
                   <li><a href="#my-applications" className="text-primary-foreground/85 underline-offset-2 hover:text-primary-foreground hover:underline">{t("My Applications", "मेरे आवेदन", lang)}</a></li>
-                  <li><a href="#live-search" className="text-primary-foreground/85 underline-offset-2 hover:text-primary-foreground hover:underline">{t("Web Search", "वेब खोज", lang)}</a></li>
+                  <li><a href="#document-vault" className="text-primary-foreground/85 underline-offset-2 hover:text-primary-foreground hover:underline">{t("Document Vault", "दस्तावेज़ वॉल्ट", lang)}</a></li>
+                  <li><a href="#deadlines" className="text-primary-foreground/85 underline-offset-2 hover:text-primary-foreground hover:underline">{t("Upcoming Deadlines", "आगामी तिथियाँ", lang)}</a></li>
+                  <li><a href="/caseworker" className="text-primary-foreground/85 underline-offset-2 hover:text-primary-foreground hover:underline">{t("Caseworker / NGO Login", "केसवर्कर / एनजीओ लॉगिन", lang)}</a></li>
                 </ul>
               </div>
               <div>
@@ -256,7 +238,7 @@ export default function Home() {
         </div>
 
         {/* Bottom tricolor strip */}
-        <div className="tricolor-strip" aria-hidden>
+        <div className="tricolor-strip no-print" aria-hidden>
           <span className="tricolor-saffron" />
           <span className="tricolor-white" />
           <span className="tricolor-green" />
@@ -268,17 +250,6 @@ export default function Home() {
         open={assistantOpen}
         onOpenChange={setAssistantOpen}
         contextScheme={assistantScheme}
-      />
-
-      {/* Scheme detail dialog */}
-      <SchemeDetailDialog
-        scheme={selected}
-        open={dialogOpen}
-        onOpenChange={setDialogOpen}
-        existing={existingApp}
-        sessionId={sessionId}
-        onAskSaathi={onAskSaathi}
-        onApplicationSaved={onAppSaved}
       />
 
       {/* Privacy notice */}

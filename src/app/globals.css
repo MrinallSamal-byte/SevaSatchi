@@ -297,3 +297,32 @@ html[data-contrast="high"] *:focus-visible {
   to { opacity: 1; }
 }
 .animate-gov-fade { animation: gov-fade 0.2s ease-out both; }
+
+/* ---- Print stylesheet (citizens print a scheme sheet to carry to a CSC) ---- */
+@media print {
+  /* Hide navigation, footer, share buttons, help desk, assistants. */
+  header, nav, footer, .no-print, [aria-label="Help Desk"],
+  .fixed, .tricolor-strip, button[aria-label="Open Help Desk"] {
+    display: none !important;
+  }
+  /* Use the full page, black on white, no shadows. */
+  body, main, #main-content {
+    background: #fff !important;
+    color: #000 !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+  /* Expand scheme details, keep headings. */
+  h1, h2, h3, h4 { color: #000 !important; }
+  a { color: #000 !important; text-decoration: underline !important; }
+  /* Avoid breaking inside sections. */
+  section, ol, ul, .gov-section { break-inside: avoid; }
+  /* Show URLs after links for print reference. */
+  a[href^="http"]::after {
+    content: " (" attr(href) ")";
+    font-size: 0.8em;
+    color: #555;
+  }
+}
