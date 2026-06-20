@@ -27,14 +27,17 @@ const SearchPanel = dynamic(
 );
 
 export default function Home() {
-  const { lang, sessionId } = useSeva();
+  const { lang, sessionId, ensureSession } = useSeva();
 
   // Rehydrate persisted prefs + init analytics session on mount.
+  // Session ID is generated client-side only (avoids hydration mismatch).
   useEffect(() => {
     void useSeva.persist.rehydrate();
-    setAnalyticsSession(sessionId);
+    const sid = ensureSession();
+    if (sid) useSeva.setState({ sessionId: sid });
+    setAnalyticsSession(sid);
     trackEvent("page_view", { page: "home" });
-  }, [sessionId]);
+  }, []); // run once on mount
 
   const [schemes, setSchemes] = useState<SerializedScheme[]>([]);
   const [schemesLoading, setSchemesLoading] = useState(true);

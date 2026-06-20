@@ -40,7 +40,9 @@ export const useSeva = create<SevaState>()(
       voiceMode: false,
       fontSize: "normal",
       highContrast: false,
-      sessionId: genSession(),
+      // Start empty on both server and client to avoid hydration mismatch
+      // from Date.now()/Math.random(). Generated on the client in ensureSession().
+      sessionId: "",
       setLang: (l) => set({ lang: l }),
       toggleLang: () => set((s) => ({ lang: s.lang === "en" ? "hi" : "en" })),
       setVoiceMode: (v) => set({ voiceMode: v }),

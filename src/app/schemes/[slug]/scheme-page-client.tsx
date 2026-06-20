@@ -44,7 +44,16 @@ type Props = {
 };
 
 export function SchemePageClient({ scheme, meta, verifiedLabel }: Props) {
-  const { lang, sessionId } = useSeva();
+  const { lang, sessionId, ensureSession } = useSeva();
+
+  // Ensure a session ID exists (for direct visits from search results).
+  useEffect(() => {
+    void useSeva.persist.rehydrate();
+    if (!sessionId) {
+      const sid = ensureSession();
+      if (sid) useSeva.setState({ sessionId: sid });
+    }
+  }, []); // run once on mount
   const [completed, setCompleted] = useState<number[]>([]);
   const [status, setStatus] = useState("not_started");
   const [statusHistory, setStatusHistory] = useState<StatusEntry[]>([]);
@@ -201,9 +210,16 @@ export function SchemePageClient({ scheme, meta, verifiedLabel }: Props) {
     lang === "hi" && scheme.descriptionHi ? scheme.descriptionHi : scheme.description;
   const benefit = lang === "hi" && scheme.benefitHi ? scheme.benefitHi : scheme.benefit;
 
-  const deadlineNear =
-    scheme.deadlineDate &&
-    new Date(scheme.deadlineDate).getTime() - Date.now() < 30 * 86400000;
+  // Compute deadline proximity on the client only to avoid SSR/CSR
+  // hydration mismatches from Date.now() differing between server and client.
+  const [deadlineNear, setDeadlineNear] = useState(false);
+  useEffect(() => {
+    if (scheme.deadlineDate) {
+      setDeadlineNear(
+        new Date(scheme.deadlineDate).getTime() - Date.now() < 30 * 86400000
+      );
+    }
+  }, [scheme.deadlineDate]);
 
   return (
     <main id="main-content" className="mx-auto w-full max-w-4xl px-4 py-6">

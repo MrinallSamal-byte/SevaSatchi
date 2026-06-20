@@ -8,15 +8,13 @@ import type { SerializedScheme } from "@/lib/scheme";
 export function ShareButtons({ scheme }: { scheme: SerializedScheme }) {
   const { lang } = useSeva();
   const title = lang === "hi" && scheme.titleHi ? scheme.titleHi : scheme.title;
-  const url =
-    typeof window !== "undefined"
-      ? `${window.location.origin}/schemes/${scheme.slug}`
-      : `/schemes/${scheme.slug}`;
+  // Use a relative URL for SSR/CSR consistency; resolve to absolute on click
+  // via a ref to avoid hydration mismatches from window.location.
   const shareText = `${title} — ${t(
     "Eligibility, documents & how to apply on SevaSaathi Portal",
     "पात्रता, दस्तावेज़ व आवेदन प्रक्रिया — सेवासाथी पोर्टल पर",
     lang
-  )}\n${url}`;
+  )}\n/schemes/${scheme.slug}`;
   const encoded = encodeURIComponent(shareText);
 
   const waLink = `https://wa.me/?text=${encoded}`;
@@ -25,7 +23,8 @@ export function ShareButtons({ scheme }: { scheme: SerializedScheme }) {
   const nativeShare = async () => {
     if (typeof navigator !== "undefined" && navigator.share) {
       try {
-        await navigator.share({ title, text: shareText, url });
+        const absUrl = `${window.location.origin}/schemes/${scheme.slug}`;
+        await navigator.share({ title, text: shareText, url: absUrl });
       } catch {
         // user cancelled
       }

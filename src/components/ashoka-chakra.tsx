@@ -25,10 +25,12 @@ export function AshokaChakra({
       {spokes.map((i) => {
         const angle = (i * 360) / 24;
         const rad = (angle * Math.PI) / 180;
-        const x1 = 50 + 8 * Math.cos(rad);
-        const y1 = 50 + 8 * Math.sin(rad);
-        const x2 = 50 + 48 * Math.cos(rad);
-        const y2 = 50 + 48 * Math.sin(rad);
+        // Round to 2 decimals and stringify to avoid SSR/CSR hydration
+        // mismatches with long floating-point numbers.
+        const x1 = (50 + 8 * Math.cos(rad)).toFixed(2);
+        const y1 = (50 + 8 * Math.sin(rad)).toFixed(2);
+        const x2 = (50 + 48 * Math.cos(rad)).toFixed(2);
+        const y2 = (50 + 48 * Math.sin(rad)).toFixed(2);
         return (
           <line
             key={i}
