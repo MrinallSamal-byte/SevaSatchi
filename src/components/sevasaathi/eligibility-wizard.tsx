@@ -229,13 +229,14 @@ export function EligibilityWizard({ schemes, loading, onOpen }: Props) {
               {step === 0 && (
                 <Step title={tt("Applicant Category", "आवेदक श्रेणी")}>
                   <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                    {ROLES.map((r) => (
+                    {ROLES.map((r, idx) => (
                       <Choice
                         key={r.id}
                         selected={profile.role === r.id}
                         onClick={() => setProfile({ ...profile, role: r.id })}
                         icon={r.icon}
                         label={tt(r.en, r.hi)}
+                        fullSpan={idx === ROLES.length - 1}
                       />
                     ))}
                   </div>
@@ -412,11 +413,13 @@ function Choice({
   onClick,
   icon,
   label,
+  fullSpan,
 }: {
   selected: boolean;
   onClick: () => void;
   icon?: React.ReactNode;
   label: string;
+  fullSpan?: boolean;
 }) {
   return (
     <button
@@ -424,6 +427,7 @@ function Choice({
       onClick={onClick}
       className={cn(
         "flex min-h-[44px] items-center gap-2 border p-3 text-left text-sm font-semibold transition-colors",
+        fullSpan && "sm:col-span-2",
         selected
           ? "border-primary bg-primary text-primary-foreground"
           : "border-border bg-card text-foreground hover:bg-secondary"
