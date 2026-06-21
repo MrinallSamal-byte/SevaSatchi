@@ -17,6 +17,7 @@ import {
   ChevronLeft,
   Clock,
 } from "lucide-react";
+import Link from "next/link";
 import { useSeva, t } from "@/lib/store";
 import type { SerializedScheme, SerializedApplication, StatusEntry } from "@/lib/scheme";
 import { CATEGORY_META } from "@/lib/scheme";
@@ -224,19 +225,19 @@ export function SchemePageClient({ scheme, meta, verifiedLabel }: Props) {
   return (
     <main id="main-content" className="mx-auto w-full max-w-4xl px-4 py-6">
       {/* Back link */}
-      <a
+      <Link
         href="/#scheme-list"
         className="gov-btn mb-4 inline-flex h-9 items-center gap-1 border border-border bg-card px-3 text-xs font-semibold text-primary no-underline hover:bg-secondary"
       >
         <ChevronLeft className="h-3.5 w-3.5" aria-hidden />
         {t("Back to directory", "निर्देशिका पर वापस", lang)}
-      </a>
+      </Link>
 
       {/* Breadcrumb */}
       <div className="mb-4 text-xs text-muted-foreground">
-        <a href="/" className="no-underline hover:underline">{t("Home", "मुख्य", lang)}</a>
+        <Link href="/" className="no-underline hover:underline">{t("Home", "मुख्य", lang)}</Link>
         <span className="mx-1">›</span>
-        <a href="/#scheme-list" className="no-underline hover:underline">{t("Schemes", "योजनाएँ", lang)}</a>
+        <Link href="/#scheme-list" className="no-underline hover:underline">{t("Schemes", "योजनाएँ", lang)}</Link>
         <span className="mx-1">›</span>
         <span className="text-foreground">{title}</span>
       </div>
@@ -259,21 +260,21 @@ export function SchemePageClient({ scheme, meta, verifiedLabel }: Props) {
         </h1>
         <dl className="mt-3 grid grid-cols-1 gap-x-4 gap-y-1 text-xs text-muted-foreground sm:grid-cols-2">
           <div>
-            <dt className="inline font-semibold text-foreground">{t("Ministry", "मंत्रालय")}: </dt>
+            <dt className="inline font-semibold text-foreground">{t("Ministry", "मंत्रालय", lang)}: </dt>
             <dd className="inline">{scheme.ministry}</dd>
           </div>
           <div>
-            <dt className="inline font-semibold text-foreground">{t("Applicable to", "लागू क्षेत्र")}: </dt>
+            <dt className="inline font-semibold text-foreground">{t("Applicable to", "लागू क्षेत्र", lang)}: </dt>
             <dd className="inline">{scheme.state}</dd>
           </div>
           {scheme.deadline && (
             <div>
-              <dt className="inline font-semibold text-foreground">{t("Application period", "आवेदन अवधि")}: </dt>
+              <dt className="inline font-semibold text-foreground">{t("Application period", "आवेदन अवधि", lang)}: </dt>
               <dd className="inline">{scheme.deadline}</dd>
             </div>
           )}
           <div>
-            <dt className="inline font-semibold text-foreground">{t("Official portal", "आधिकारिक पोर्टल")}: </dt>
+            <dt className="inline font-semibold text-foreground">{t("Official portal", "आधिकारिक पोर्टल", lang)}: </dt>
             <dd className="inline">{scheme.portalName}</dd>
           </div>
         </dl>
@@ -367,9 +368,9 @@ export function SchemePageClient({ scheme, meta, verifiedLabel }: Props) {
           "आप अपने दस्तावेज़ों की फ़ोटो खींचकर दस्तावेज़ वॉल्ट में सुरक्षित रख सकते हैं।",
           lang
         )}{" "}
-        <a href="/#document-vault" className="font-semibold text-primary underline underline-offset-2">
+        <Link href="/#document-vault" className="font-semibold text-primary underline underline-offset-2">
           {t("Open Document Vault", "दस्तावेज़ वॉल्ट खोलें", lang)}
-        </a>
+        </Link>
       </p>
 
       {/* Application procedure */}

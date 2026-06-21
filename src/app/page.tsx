@@ -2,19 +2,29 @@
 
 import { useEffect, useState } from "react";
 import dynamic from "next/dynamic";
-import { useSeva, t } from "@/lib/store";
+import Link from "next/link";
+import { useSeva, t, tl } from "@/lib/store";
 import { fetchSchemes, fetchApplications } from "@/lib/api";
 import { setAnalyticsSession, trackEvent } from "@/lib/analytics-client";
 import type { SerializedScheme, SerializedApplication } from "@/lib/scheme";
 import { Header } from "@/components/sevasaathi/header";
-import { SchemeFinderTable } from "@/components/sevasaathi/scheme-finder-table";
+import { SchemeResults } from "@/components/sevasaathi/scheme-results";
+import { IntentChooser, type IntentFilter } from "@/components/sevasaathi/intent-chooser";
+import { LifeSituationSearch } from "@/components/sevasaathi/life-situation-search";
+import { JobBoard } from "@/components/sevasaathi/job-board";
 import { EligibilityWizard } from "@/components/sevasaathi/eligibility-wizard";
 import { HeroLiveSearch } from "@/components/sevasaathi/hero-live-search";
 import { MyApplications } from "@/components/sevasaathi/my-applications";
+import { SavedSchemes } from "@/components/sevasaathi/saved-schemes";
 import { UpcomingDeadlines } from "@/components/sevasaathi/upcoming-deadlines";
+import { DocumentReadiness } from "@/components/sevasaathi/document-readiness";
 import { DocumentVault } from "@/components/sevasaathi/document-vault";
+import { FamilyMode } from "@/components/sevasaathi/family-mode";
+import { NewsFeed } from "@/components/sevasaathi/news-feed";
+import { InstallPrompt } from "@/components/sevasaathi/install-prompt";
 import { PrivacyNotice } from "@/components/sevasaathi/privacy-notice";
 import { AshokaChakra } from "@/components/ashoka-chakra";
+import { WidgetErrorBoundary } from "@/components/widget-error-boundary";
 
 // Lazy-load only the heaviest widgets (assistant + search panel).
 const AssistantWidget = dynamic(
@@ -46,6 +56,7 @@ export default function Home() {
 
   const [assistantOpen, setAssistantOpen] = useState(false);
   const [assistantScheme, setAssistantScheme] = useState<SerializedScheme | null>(null);
+  const [assistantInitialQuery, setAssistantInitialQuery] = useState("");
 
   useEffect(() => {
     let active = true;
@@ -83,9 +94,33 @@ export default function Home() {
     };
   }, [sessionId]);
 
-  const onAskSaathi = (s: SerializedScheme) => {
+  const onAskSaathi = (s: SerializedScheme, q?: string) => {
     setAssistantScheme(s);
+    setAssistantInitialQuery(q || "");
     setAssistantOpen(true);
+  };
+
+  // Browse filters driven by the intent chooser.
+  const [browseCategory, setBrowseCategory] = useState("all");
+  const [browseQ, setBrowseQ] = useState("");
+  const [browseLiveActive, setBrowseLiveActive] = useState(false);
+
+  const onSearchLive = (q: string) => {
+    setBrowseCategory("all");
+    setBrowseQ(q);
+    setBrowseLiveActive(true);
+    scrollTo("scheme-list");
+  };
+
+  const scrollTo = (id: string) => {
+    document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
+
+  const onPickIntent = (f: IntentFilter) => {
+    setBrowseCategory(f.category);
+    setBrowseQ(f.q);
+    trackEvent("intent_picked", { category: f.category });
+    scrollTo("scheme-list");
   };
 
   const today = new Date().toLocaleDateString("en-GB", {
@@ -99,60 +134,79 @@ export default function Home() {
       <Header />
 
       <main id="main-content" className="flex-1">
-        {/* Breadcrumb */}
-        <div className="gov-band border-b border-border">
-          <div className="mx-auto w-full max-w-6xl px-4 py-1.5 text-xs text-muted-foreground">
-            <span className="font-medium">{t("Home", "मुख्य पृष्ठ", lang)}</span>
-            <span className="mx-1">›</span>
-            <span>{t("Citizen Services", "नागरिक सेवाएँ", lang)}</span>
-            <span className="mx-1">›</span>
-            <span className="text-foreground">{t("Scheme Finder", "योजना खोज", lang)}</span>
-          </div>
-        </div>
-
-        {/* Welcome band — plain, no gradient */}
+        {/* Friendly hero — plain language, search up top */}
         <section className="border-b border-border bg-background">
-          <div className="mx-auto w-full max-w-6xl px-4 py-8 sm:py-10">
-            <div className="max-w-3xl">
-              <p className="text-xs font-semibold uppercase tracking-wide text-accent">
-                {t("Citizen Service Portal", "नागरिक सेवा पोर्टल", lang)}
+          <div className="mx-auto w-full max-w-5xl px-4 py-8 text-center sm:py-10">
+            <h2 className="mx-auto max-w-2xl font-serif text-2xl font-bold leading-tight text-foreground sm:text-3xl">
+              {t(
+                "Government help you may be eligible for — found for you, in plain language.",
+                "सरकारी सहायता जिसके लिए आप पात्र हो सकते हैं — आपके लिए, सरल भाषा में।",
+                lang
+              )}
+            </h2>
+            <p className="mx-auto mt-2 max-w-xl text-sm leading-relaxed text-muted-foreground sm:text-base">
+              {t(
+                "Free. No login needed. Scholarships, welfare schemes and jobs from official Government of India sources.",
+                "नि:शुल्क। लॉगिन ज़रूरी नहीं। भारत सरकार के आधिकारिक स्रोतों से छात्रवृत्ति, कल्याण योजनाएँ और नौकरियाँ।",
+                lang
+              )}
+            </p>
+            {lang !== "en" && lang !== "hi" && (
+              <p className="mt-1 text-xs text-muted-foreground">
+                {tl({ ta: "இந்த தளம் ஆங்கிலம் மற்றும் இந்தியில் கிடைக்கிறது. மேலும் மொழிகள் விரைவில்.", te: "ఈ పోర్టల్ ఇంగ్లీష్ మరియు హిందీలో అందుబాటులో ఉంది. మరిన్ని భాషలు త్వరలో.", bn: "এই পোর্টালটি ইংরেজি ও হিন্দিতে পাওয়া যায়। আরও ভাষা শীঘ্রই।", mr: "हा पोर्टल इंग्रजी आणि हिंदीत उपलब्ध आहे. अधिक भाषा लवकरच.", en: "" }, lang)}
               </p>
-              <h2 className="mt-1 font-serif text-2xl font-bold leading-tight text-foreground sm:text-3xl">
-                {t(
-                  "Find the right scholarship, scheme, or employment programme — with clear next steps.",
-                  "उपयुक्त छात्रवृत्ति, योजना, या रोज़गार कार्यक्रम खोजें — स्पष्ट अगले कदम के साथ।",
-                  lang
-                )}
-              </h2>
-              <p className="mt-3 max-w-2xl text-sm leading-relaxed text-muted-foreground sm:text-base">
-                {t(
-                  "This portal consolidates centrally-sponsored scholarships, welfare schemes and employment-support programmes from official Government of India sources. Information is presented in plain language. Citizens are advised to verify all details on the respective official portal before applying.",
-                  "यह पोर्टल भारत सरकार के आधिकारिक स्रोतों की केंद्र-प्रायोजित छात्रवृत्ति, कल्याण योजना एवं रोज़गार-सहायता कार्यक्रमों को एक स्थान पर प्रस्तुत करता है। जानकारी सरल भाषा में दी गई है। नागरिकों से अनुरोध है कि आवेदन से पहले संबंधित आधिकारिक पोर्टल पर सभी विवरण सत्यापित कर लें।",
-                  lang
-                )}
-              </p>
-
+            )}
+            <div className="mx-auto mt-4 max-w-2xl text-left">
               <HeroLiveSearch />
             </div>
           </div>
         </section>
 
-        {/* Eligibility checker */}
-        <EligibilityWizard
-          schemes={schemes}
-          loading={schemesLoading}
-          onOpen={onAskSaathi as unknown as (s: SerializedScheme) => void}
-        />
+        {/* What do you need help with? */}
+        <IntentChooser onPick={onPickIntent} onStartWizard={() => scrollTo("eligibility")} />
+
+        {/* Describe your situation in plain words */}
+        <LifeSituationSearch schemes={schemes} onAsk={onAskSaathi} onSearchLive={onSearchLive} />
+
+        {/* 5-question guided assessment (explainable cards) */}
+        <WidgetErrorBoundary label="eligibility-wizard">
+          <EligibilityWizard
+            schemes={schemes}
+            loading={schemesLoading}
+            onOpen={onAskSaathi}
+          />
+        </WidgetErrorBoundary>
+
+        {/* Help for the whole family */}
+        <WidgetErrorBoundary label="family-mode">
+          <FamilyMode schemes={schemes} />
+        </WidgetErrorBoundary>
 
         {/* Upcoming deadlines */}
         <UpcomingDeadlines schemes={schemes} />
 
-        {/* Scheme directory table */}
-        <SchemeFinderTable
+        {/* Latest official updates (live) */}
+        <WidgetErrorBoundary label="news-feed">
+          <NewsFeed />
+        </WidgetErrorBoundary>
+
+        {/* Browse all — friendly card grid */}
+        <SchemeResults
           schemes={schemes}
           loading={schemesLoading}
-          onOpen={onAskSaathi as unknown as (s: SerializedScheme) => void}
+          onAsk={onAskSaathi}
+          category={browseCategory}
+          onCategoryChange={setBrowseCategory}
+          q={browseQ}
+          onQueryChange={setBrowseQ}
+          liveActive={browseLiveActive}
+          onLiveActiveChange={setBrowseLiveActive}
         />
+
+        {/* Jobs open right now */}
+        <WidgetErrorBoundary label="job-board">
+          <JobBoard />
+        </WidgetErrorBoundary>
 
         {/* My Applications */}
         <MyApplications
@@ -162,8 +216,18 @@ export default function Home() {
           onReopen={onAskSaathi as unknown as (s: SerializedScheme) => void}
         />
 
+        {/* Saved for later */}
+        <SavedSchemes schemes={schemes} onAsk={onAskSaathi} />
+
+        {/* Document readiness check */}
+        <WidgetErrorBoundary label="document-readiness">
+          <DocumentReadiness schemes={schemes} />
+        </WidgetErrorBoundary>
+
         {/* Document vault */}
-        <DocumentVault />
+        <WidgetErrorBoundary label="document-vault">
+          <DocumentVault />
+        </WidgetErrorBoundary>
 
         {/* Live web search */}
         <SearchPanel />
@@ -204,7 +268,7 @@ export default function Home() {
                   <li><a href="#my-applications" className="text-primary-foreground/85 underline-offset-2 hover:text-primary-foreground hover:underline">{t("My Applications", "मेरे आवेदन", lang)}</a></li>
                   <li><a href="#document-vault" className="text-primary-foreground/85 underline-offset-2 hover:text-primary-foreground hover:underline">{t("Document Vault", "दस्तावेज़ वॉल्ट", lang)}</a></li>
                   <li><a href="#deadlines" className="text-primary-foreground/85 underline-offset-2 hover:text-primary-foreground hover:underline">{t("Upcoming Deadlines", "आगामी तिथियाँ", lang)}</a></li>
-                  <li><a href="/caseworker" className="text-primary-foreground/85 underline-offset-2 hover:text-primary-foreground hover:underline">{t("Caseworker / NGO Login", "केसवर्कर / एनजीओ लॉगिन", lang)}</a></li>
+                  <li><Link href="/caseworker" className="text-primary-foreground/85 underline-offset-2 hover:text-primary-foreground hover:underline">{t("Caseworker / NGO Login", "केसवर्कर / एनजीओ लॉगिन", lang)}</Link></li>
                 </ul>
               </div>
               <div>
@@ -220,9 +284,8 @@ export default function Home() {
               </div>
             </div>
 
-            <div className="mt-6 grid grid-cols-2 gap-2 border-t border-primary-foreground/20 pt-4 text-[11px] text-primary-foreground/70 sm:grid-cols-4">
+            <div className="mt-6 grid grid-cols-1 gap-2 border-t border-primary-foreground/20 pt-4 text-[11px] text-primary-foreground/70 sm:grid-cols-3">
               <span>{t("Last reviewed", "अंतिम समीक्षा", lang)}: {today}</span>
-              <span>{t("Visitor No.", "आगंतुक क्र.", lang)}: 00,24,19,847</span>
               <span className="hidden sm:inline">{t("Best viewed in Chrome, Edge, Firefox", "Chrome, Edge, Firefox में सर्वोत्तम", lang)}</span>
               <span className="hidden sm:inline">{t("Resolution: 1280×720+", "रिज़ॉल्यूशन: 1280×720+", lang)}</span>
             </div>
@@ -231,12 +294,18 @@ export default function Home() {
 
         {/* Copyright bar */}
         <div className="bg-foreground text-background">
-          <div className="mx-auto w-full max-w-6xl px-4 py-2.5 text-center text-xs">
-            {t(
-              "© 2026 Government of India. All rights reserved. | Terms of Use | Privacy Policy | Accessibility Statement | Sitemap",
-              "© 2026 भारत सरकार। सर्वाधिकार सुरक्षित। | उपयोग की शर्तें | गोपनीयता नीति | पहुँच कथन | साइटमैप",
-              lang
-            )}
+          <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-center gap-x-2 gap-y-1 px-4 py-2.5 text-center text-xs">
+            <span>{t("© 2026 Government of India.", "© 2026 भारत सरकार।", lang)}</span>
+            <span aria-hidden>|</span>
+            <Link href="/terms" className="underline-offset-2 hover:underline">{t("Terms of Use", "उपयोग की शर्तें", lang)}</Link>
+            <span aria-hidden>|</span>
+            <Link href="/privacy" className="underline-offset-2 hover:underline">{t("Privacy Notice", "गोपनीयता सूचना", lang)}</Link>
+            <span aria-hidden>|</span>
+            <Link href="/help" className="underline-offset-2 hover:underline">{t("Help & Safety", "सहायता एवं सुरक्षा", lang)}</Link>
+            <span aria-hidden>|</span>
+            <Link href="/accessibility" className="underline-offset-2 hover:underline">{t("Accessibility", "पहुँच", lang)}</Link>
+            <span aria-hidden>|</span>
+            <a href="/sitemap.xml" className="underline-offset-2 hover:underline">{t("Sitemap", "साइटमैप", lang)}</a>
           </div>
         </div>
 
@@ -253,10 +322,15 @@ export default function Home() {
         open={assistantOpen}
         onOpenChange={setAssistantOpen}
         contextScheme={assistantScheme}
+        initialQuery={assistantInitialQuery}
+        onClearInitialQuery={() => setAssistantInitialQuery("")}
       />
 
       {/* Privacy notice */}
       <PrivacyNotice />
+
+      {/* PWA install banner */}
+      <InstallPrompt />
     </div>
   );
 }

@@ -22,6 +22,8 @@ import {
   Send,
   ShieldCheck,
   Flag,
+  Volume2,
+  VolumeX,
 } from "lucide-react";
 import { useSeva, t } from "@/lib/store";
 import { CATEGORY_META, type SerializedScheme, type SerializedApplication } from "@/lib/scheme";
@@ -53,6 +55,10 @@ export function SchemeDetailDialog({
   const [status, setStatus] = useState<string>("not_started");
   const [saving, setSaving] = useState(false);
   const [submitted, setSubmitted] = useState(false);
+  const [speaking, setSpeaking] = useState(false);
+  const [reminderPhone, setReminderPhone] = useState("");
+  const [reminderSet, setReminderSet] = useState(false);
+  const [settingReminder, setSettingReminder] = useState(false);
 
   // Initialise state from the existing application whenever the dialog opens.
   useEffect(() => {
@@ -60,7 +66,23 @@ export function SchemeDetailDialog({
     setCompleted(existing?.completedSteps ?? []);
     setStatus(existing?.status ?? "not_started");
     setSubmitted(existing?.status === "submitted");
+    setReminderPhone("");
+    setReminderSet(false);
+    setSettingReminder(false);
   }, [open, scheme, existing]);
+
+  // Cancel speech when dialog closes.
+  useEffect(() => {
+    if (!open && typeof window !== "undefined" && "speechSynthesis" in window) {
+      window.speechSynthesis.cancel();
+      setSpeaking(false);
+    }
+  }, [open]);
+
+  // Cancel speech on unmount (e.g. route change while dialog is open).
+  useEffect(() => {
+    return () => { window.speechSynthesis?.cancel(); };
+  }, []);
 
   const totalSteps = scheme?.steps.length ?? 0;
   const progress = useMemo(() => {
@@ -153,6 +175,49 @@ export function SchemeDetailDialog({
     });
   };
 
+  const speak = () => {
+    if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
+    if (speaking) {
+      window.speechSynthesis.cancel();
+      setSpeaking(false);
+      return;
+    }
+    const text = `${title}. ${description}. ${benefit}`;
+    const utterance = new SpeechSynthesisUtterance(text);
+    utterance.lang = lang === "hi" ? "hi-IN" : "en-IN";
+    utterance.rate = 0.85;
+    utterance.onend = () => setSpeaking(false);
+    utterance.onerror = () => setSpeaking(false);
+    window.speechSynthesis.speak(utterance);
+    setSpeaking(true);
+  };
+
+  const setReminder = async () => {
+    if (reminderPhone.length !== 10) return;
+    setSettingReminder(true);
+    try {
+      const sendAt = scheme.deadlineDate
+        ? new Date(new Date(scheme.deadlineDate).getTime() - 7 * 24 * 60 * 60 * 1000)
+        : new Date(Date.now() + 24 * 60 * 60 * 1000);
+      await fetch("/api/reminders", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          sessionId,
+          schemeId: scheme.id,
+          phone: reminderPhone,
+          sendAt: sendAt.toISOString(),
+          message: `SevaSaathi Reminder: ${scheme.title} application deadline is approaching. Apply at: ${scheme.portalUrl}`,
+        }),
+      });
+      setReminderSet(true);
+    } catch {
+      // Silent fail — reminder is a nice-to-have
+    } finally {
+      setSettingReminder(false);
+    }
+  };
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[92vh] w-[95vw] max-w-2xl overflow-hidden rounded-none border border-border bg-card p-0 shadow-none">
@@ -173,17 +238,31 @@ export function SchemeDetailDialog({
               <DialogTitle className="font-serif text-lg font-bold leading-tight text-foreground">
                 {title}
               </DialogTitle>
+              <button
+                type="button"
+                onClick={speak}
+                className={cn(
+                  "mt-1 inline-flex items-center gap-1.5 border px-2.5 py-1 text-xs font-medium transition-colors",
+                  speaking
+                    ? "border-accent bg-accent/15 text-accent"
+                    : "border-border bg-card text-muted-foreground hover:bg-secondary hover:text-foreground"
+                )}
+                aria-label={speaking ? t("Stop", "रोकें", lang) : t("Listen", "सुनें", lang)}
+              >
+                {speaking ? <VolumeX className="h-3.5 w-3.5" aria-hidden /> : <Volume2 className="h-3.5 w-3.5" aria-hidden />}
+                <span>{speaking ? t("Stop", "रोकें", lang) : t("Listen", "सुनें", lang)}</span>
+              </button>
               <DialogDescription className="sr-only">{title}</DialogDescription>
             </div>
           </div>
 
           <dl className="mt-2 grid grid-cols-1 gap-x-4 gap-y-1 text-xs text-muted-foreground sm:grid-cols-2">
-            <div><dt className="inline font-semibold text-foreground">{t("Ministry", "मंत्रालय")}: </dt><dd className="inline">{scheme.ministry}</dd></div>
-            <div><dt className="inline font-semibold text-foreground">{t("Applicable to", "लागू क्षेत्र")}: </dt><dd className="inline">{scheme.state}</dd></div>
+            <div><dt className="inline font-semibold text-foreground">{t("Ministry", "मंत्रालय", lang)}: </dt><dd className="inline">{scheme.ministry}</dd></div>
+            <div><dt className="inline font-semibold text-foreground">{t("Applicable to", "लागू क्षेत्र", lang)}: </dt><dd className="inline">{scheme.state}</dd></div>
             {scheme.deadline && (
-              <div><dt className="inline font-semibold text-foreground">{t("Application period", "आवेदन अवधि")}: </dt><dd className="inline">{scheme.deadline}</dd></div>
+              <div><dt className="inline font-semibold text-foreground">{t("Application period", "आवेदन अवधि", lang)}: </dt><dd className="inline">{scheme.deadline}</dd></div>
             )}
-            <div><dt className="inline font-semibold text-foreground">{t("Official portal", "आधिकारिक पोर्टल")}: </dt><dd className="inline">{scheme.portalName}</dd></div>
+            <div><dt className="inline font-semibold text-foreground">{t("Official portal", "आधिकारिक पोर्टल", lang)}: </dt><dd className="inline">{scheme.portalName}</dd></div>
           </dl>
 
           {/* Verification row */}
@@ -299,12 +378,107 @@ export function SchemeDetailDialog({
           </ol>
 
           {submitted && (
-            <div className="mt-4 border border-primary bg-primary/5 p-3 text-sm font-semibold text-primary">
-              {t(
-                "Status: Application submitted. Please retain your reference number.",
-                "स्थिति: आवेदन जमा किया गया। कृपया अपनी संदर्भ संख्या सुरक्षित रखें।",
-                lang
-              )}
+            <div className="mt-4 space-y-3">
+              {/* Success header */}
+              <div className="border border-primary bg-primary/5 p-3">
+                <p className="flex items-center gap-2 text-sm font-bold text-primary">
+                  <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden />
+                  {t("Application recorded successfully.", "आवेदन सफलतापूर्वक दर्ज किया गया।", lang)}
+                </p>
+              </div>
+
+              {/* What to do next */}
+              <div className="border border-border bg-background p-3">
+                <p className="mb-2 text-xs font-bold uppercase tracking-wide text-foreground">
+                  {t("What to do next", "आगे क्या करें", lang)}
+                </p>
+                <ol className="space-y-2">
+                  <li className="flex gap-2 text-sm">
+                    <span className="gov-mark shrink-0">01</span>
+                    <span>
+                      {t(
+                        "Note down your reference number from the official portal.",
+                        "आधिकारिक पोर्टल से अपना संदर्भ नंबर नोट कर लें।",
+                        lang
+                      )}
+                    </span>
+                  </li>
+                  <li className="flex gap-2 text-sm">
+                    <span className="gov-mark shrink-0">02</span>
+                    <span>
+                      {t(
+                        "Check your application status on the official portal after 30 days.",
+                        "30 दिन बाद आधिकारिक पोर्टल पर अपनी आवेदन स्थिति जाँचें।",
+                        lang
+                      )}
+                    </span>
+                  </li>
+                  <li className="flex gap-2 text-sm">
+                    <span className="gov-mark shrink-0">03</span>
+                    <span>
+                      {t(
+                        "Keep original documents ready in case verification is requested.",
+                        "सत्यापन की स्थिति में मूल दस्तावेज़ तैयार रखें।",
+                        lang
+                      )}
+                    </span>
+                  </li>
+                  <li className="flex gap-2 text-sm">
+                    <span className="gov-mark shrink-0">04</span>
+                    <a
+                      href={scheme.portalUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 text-primary underline underline-offset-2 hover:decoration-2"
+                    >
+                      {t("Track status on", "स्थिति जाँचें:", lang)} {scheme.portalName}
+                      <ExternalLink className="h-3.5 w-3.5" aria-hidden />
+                    </a>
+                  </li>
+                </ol>
+
+                {/* Reminder opt-in */}
+                <div className="mt-3 border-t border-border pt-3">
+                  <p className="mb-2 text-xs font-semibold text-foreground">
+                    {t("Get an SMS reminder before the deadline:", "समय-सीमा से पहले SMS रिमाइंडर पाएँ:", lang)}
+                  </p>
+                  {reminderSet ? (
+                    <p className="flex items-center gap-1.5 text-xs text-primary font-semibold">
+                      <CheckCircle2 className="h-3.5 w-3.5" aria-hidden />
+                      {t("Reminder set!", "रिमाइंडर सेट हो गया!", lang)}
+                    </p>
+                  ) : (
+                    <div className="flex gap-2">
+                      <input
+                        type="tel"
+                        value={reminderPhone}
+                        onChange={(e) => setReminderPhone(e.target.value.replace(/\D/g, "").slice(0, 10))}
+                        placeholder={t("10-digit mobile number", "10 अंकों का मोबाइल नंबर", lang)}
+                        className="flex-1 border border-border bg-background px-3 py-1.5 text-xs outline-none focus:border-primary"
+                        maxLength={10}
+                        inputMode="numeric"
+                      />
+                      <button
+                        type="button"
+                        onClick={setReminder}
+                        disabled={settingReminder || reminderPhone.length !== 10}
+                        className="gov-btn border border-primary bg-primary px-3 py-1.5 text-xs font-bold text-primary-foreground disabled:opacity-50"
+                      >
+                        {settingReminder ? t("Saving…", "सेव हो रहा…", lang) : t("Set", "सेट करें", lang)}
+                      </button>
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* SevaSaathi is free notice */}
+              <p className="border-l-4 border-accent bg-background px-3 py-2 text-xs text-muted-foreground">
+                {t(
+                  "Reminder: SevaSaathi is completely free. Never pay anyone claiming to help you apply — government schemes have no application fee.",
+                  "याद रखें: सेवासाथी पूर्णतः नि:शुल्क है। आवेदन में मदद के नाम पर कभी कोई पैसे न दें — सरकारी योजनाओं में कोई शुल्क नहीं होता।",
+                  lang
+                )}
+              </p>
             </div>
           )}
         </div>

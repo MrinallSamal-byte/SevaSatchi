@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { Search, ExternalLink, ChevronRight } from "lucide-react";
+import Link from "next/link";
 import { useSeva, t } from "@/lib/store";
 import { CATEGORY_META, type SerializedScheme } from "@/lib/scheme";
 import { Input } from "@/components/ui/input";
@@ -193,12 +194,12 @@ export function SchemeFinderTable({ schemes, loading, onOpen }: Props) {
                       <span className="gov-mark">{meta.mark}</span>
                     </td>
                     <td>
-                      <a
+                      <Link
                         href={`/schemes/${s.slug}`}
                         className="text-left font-semibold text-primary underline underline-offset-2 hover:decoration-2"
                       >
                         {title}
-                      </a>
+                      </Link>
                       {s.featured && (
                         <span className="ml-2 text-[10px] font-semibold uppercase tracking-wide text-accent">
                           {t("Key Scheme", "प्रमुख योजना", lang)}
@@ -210,14 +211,14 @@ export function SchemeFinderTable({ schemes, loading, onOpen }: Props) {
                     <td className="text-sm">{s.audience}</td>
                     <td className="text-sm font-semibold">{s.benefitAmount ?? "—"}</td>
                     <td className="text-right">
-                      <a
+                      <Link
                         href={`/schemes/${s.slug}`}
                         className="gov-btn inline-flex items-center gap-0.5 border border-primary bg-primary px-2.5 py-1.5 text-xs font-semibold text-primary-foreground no-underline hover:bg-primary/90"
                         aria-label={t("View details of", "विवरण देखें", lang) + " " + title}
                       >
                         {t("Details", "विवरण", lang)}
                         <ChevronRight className="h-3 w-3" aria-hidden />
-                      </a>
+                      </Link>
                     </td>
                   </tr>
                 );

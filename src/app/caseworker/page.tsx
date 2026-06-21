@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Loader2, Lock, LogOut, Search } from "lucide-react";
+import Link from "next/link";
 import { useSeva, t } from "@/lib/store";
 import type { SerializedApplication } from "@/lib/scheme";
 import { CATEGORY_META } from "@/lib/scheme";
@@ -114,9 +115,9 @@ export default function CaseworkerPage() {
                 "डेमो पासकोड: seva2026 (उत्पादन में CASEWORKER_PASSCODE env वैरिएबल सेट करें)।"
               )}
             </p>
-            <a href="/" className="block text-center text-xs font-semibold text-primary underline">
+            <Link href="/" className="block text-center text-xs font-semibold text-primary underline">
               {tt("Back to portal", "पोर्टल पर वापस")}
-            </a>
+            </Link>
           </form>
         </div>
       </main>
@@ -174,7 +175,7 @@ export default function CaseworkerPage() {
             <thead>
               <tr>
                 <th>{tt("Beneficiary (session)", "लाभार्थी (सत्र)")}</th>
-                <th>{tt("Scheme", "योजना", lang)}</th>
+                <th>{tt("Scheme", "योजना")}</th>
                 <th>{tt("Cat.", "श्रेणी")}</th>
                 <th>{tt("Progress", "प्रगति")}</th>
                 <th>{tt("Status", "स्थिति")}</th>

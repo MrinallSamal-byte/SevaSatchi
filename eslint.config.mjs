@@ -19,6 +19,10 @@ const eslintConfig = [...nextCoreWebVitals, ...nextTypescript, {
     // React rules
     "react-hooks/exhaustive-deps": "off",
     "react-hooks/purity": "off",
+    // Newly added by a react-hooks plugin bump; a perf hint, not a correctness
+    // rule, and fires on vendored shadcn primitives. Kept off to match the
+    // project's handling of the sibling react-hooks rules above.
+    "react-hooks/set-state-in-effect": "off",
     "react/no-unescaped-entities": "off",
     "react/display-name": "off",
     "react/prop-types": "off",

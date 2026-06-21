@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { serializeScheme } from "@/lib/scheme";
+import { searchSchemeIds } from "@/lib/fts";
 
 export const dynamic = "force-dynamic";
 
@@ -29,6 +30,31 @@ export async function GET(req: NextRequest) {
       else if (cats.length > 1) where.category = { in: cats };
     }
 
+    // FTS path: use SQLite FTS5 when a text query is present and long enough.
+    if (q && q.length >= 2) {
+      const ids = await searchSchemeIds(q, 100);
+      if (ids.length > 0) {
+        // Fetch matched schemes, then re-sort by FTS relevance rank order.
+        const matched = await db.scheme.findMany({ where: { ...where, id: { in: ids } } });
+        const idOrder = new Map(ids.map((id, i) => [id, i]));
+        matched.sort((a, b) => (idOrder.get(a.id) ?? 999) - (idOrder.get(b.id) ?? 999));
+        // Apply audience/state filters on FTS results if present.
+        let filtered = matched;
+        if (audience) filtered = filtered.filter((s) => s.audience.toLowerCase().includes(audience));
+        if (state)
+          filtered = filtered.filter(
+            (s) =>
+              s.state.toLowerCase().includes("all india") ||
+              s.state.toLowerCase().includes(state)
+          );
+        return NextResponse.json(
+          { success: true, count: filtered.length, schemes: filtered.map(serializeScheme) },
+          { headers: { "Cache-Control": "public, s-maxage=120, stale-while-revalidate=600" } }
+        );
+      }
+      // Fall through to JS filter if FTS finds nothing (e.g. index not yet populated).
+    }
+
     let schemes = await db.scheme.findMany({
       where,
       orderBy: [{ featured: "desc" }, { title: "asc" }],
@@ -54,16 +80,15 @@ export async function GET(req: NextRequest) {
       );
     }
 
-    return NextResponse.json({
-      success: true,
-      count: schemes.length,
-      schemes: schemes.map(serializeScheme),
-    });
+    return NextResponse.json(
+      { success: true, count: schemes.length, schemes: schemes.map(serializeScheme) },
+      { headers: { "Cache-Control": "public, s-maxage=120, stale-while-revalidate=600" } }
+    );
   } catch (err) {
     console.error("[/api/schemes] error", err);
     return NextResponse.json(
       { success: false, error: "Failed to load schemes" },
-      { status: 500 }
+      { status: 500, headers: { "Cache-Control": "no-store" } }
     );
   }
 }

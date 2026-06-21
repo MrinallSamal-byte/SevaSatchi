@@ -972,6 +972,50 @@ async function main() {
   }
 
   console.log(`Seeded ${schemes.length} schemes.`);
+
+  // --- Crawler sources (official portals the background scan prioritises) ----
+  const SOURCES: { host: string; name: string; url: string; official?: boolean }[] = [
+    { host: "myscheme.gov.in", name: "myScheme — National Scheme Portal", url: "https://www.myscheme.gov.in" },
+    { host: "scholarships.gov.in", name: "National Scholarship Portal", url: "https://scholarships.gov.in" },
+    { host: "eshram.gov.in", name: "e-SHRAM (Unorganised Workers)", url: "https://eshram.gov.in" },
+    { host: "ncs.gov.in", name: "National Career Service", url: "https://www.ncs.gov.in" },
+    { host: "pmvishwakarma.gov.in", name: "PM Vishwakarma", url: "https://pmvishwakarma.gov.in" },
+    { host: "pmjay.gov.in", name: "Ayushman Bharat PM-JAY", url: "https://pmjay.gov.in" },
+    { host: "india.gov.in", name: "National Portal of India", url: "https://www.india.gov.in" },
+    { host: "labour.gov.in", name: "Ministry of Labour & Employment", url: "https://labour.gov.in" },
+  ];
+  await db.source.deleteMany();
+  for (const src of SOURCES) {
+    await db.source.create({
+      data: { host: src.host, name: src.name, url: src.url, official: src.official ?? true },
+    });
+  }
+  console.log(`Seeded ${SOURCES.length} sources.`);
+
+  // --- Sample open jobs (replaced by the live crawler in production) ---------
+  await db.job.deleteMany();
+  const day = 24 * 60 * 60 * 1000;
+  const JOBS: {
+    title: string; employer: string; location: string; eligibility: string;
+    applyUrl: string; sourceUrl: string; audience: string; tags: string[]; days: number;
+  }[] = [
+    { title: "Data Entry Operator", employer: "Common Service Centres (CSC)", location: "Pan-India", eligibility: "Class 12 pass; basic computer knowledge", applyUrl: "https://www.ncs.gov.in", sourceUrl: "https://www.ncs.gov.in", audience: "Youth 18-35", tags: ["computer", "clerical", "12th-pass"], days: 25 },
+    { title: "Apprentice — Fitter (NAPS)", employer: "National Apprenticeship Promotion Scheme", location: "Multiple states", eligibility: "ITI (Fitter) or Class 10 + ITI", applyUrl: "https://www.apprenticeshipindia.gov.in", sourceUrl: "https://www.apprenticeshipindia.gov.in", audience: "ITI pass 18-30", tags: ["iti", "apprentice", "technical"], days: 18 },
+    { title: "Skill Trainer — Electrician", employer: "PMKVY Training Partner", location: "Odisha, Bihar, UP", eligibility: "Diploma/ITI Electrical; willing to train", applyUrl: "https://www.pmkvyofficial.org", sourceUrl: "https://www.ncs.gov.in", audience: "Diploma/ITI", tags: ["trainer", "electrical", "skilling"], days: 30 },
+    { title: "Anganwadi Worker", employer: "Dept. of Women & Child Development", location: "District-level (rural)", eligibility: "Class 10 pass; local woman resident", applyUrl: "https://wcd.nic.in", sourceUrl: "https://wcd.nic.in", audience: "Women 18-44", tags: ["women", "community", "10th-pass"], days: 12 },
+    { title: "Field Enrolment Surveyor — e-SHRAM", employer: "Ministry of Labour & Employment", location: "District CSCs", eligibility: "Class 12 pass; smartphone; local language", applyUrl: "https://eshram.gov.in", sourceUrl: "https://eshram.gov.in", audience: "Youth 18-40", tags: ["survey", "field", "12th-pass"], days: 9 },
+    { title: "Staff Nurse — Health & Wellness Centre", employer: "Ayushman Bharat (Ministry of Health)", location: "State (PHC/HWC)", eligibility: "GNM / B.Sc Nursing; state council registration", applyUrl: "https://pmjay.gov.in", sourceUrl: "https://pmjay.gov.in", audience: "Nursing graduates", tags: ["health", "nursing", "graduate"], days: 22 },
+  ];
+  for (const j of JOBS) {
+    await db.job.create({
+      data: {
+        title: j.title, employer: j.employer, location: j.location, eligibility: j.eligibility,
+        endDate: new Date(Date.now() + j.days * day), applyUrl: j.applyUrl, sourceUrl: j.sourceUrl,
+        openStatus: "open", audience: j.audience, tags: JSON.stringify(j.tags),
+      },
+    });
+  }
+  console.log(`Seeded ${JOBS.length} jobs.`);
 }
 
 /** URL-safe slug from a title. */

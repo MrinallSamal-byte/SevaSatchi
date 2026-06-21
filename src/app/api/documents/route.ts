@@ -1,8 +1,18 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
-import { rateLimit } from "@/lib/rate-limit";
+import { rateLimitDurable } from "@/lib/rate-limit";
+import { encryptString, decryptString } from "@/lib/crypto";
+import { writeFile, mkdir, unlink } from "node:fs/promises";
+import { join } from "node:path";
+import { randomUUID } from "node:crypto";
+import { existsSync } from "node:fs";
 
 export const dynamic = "force-dynamic";
+
+/** sessionId must be safe for use as a directory name — no traversal chars. */
+function isSafeSessionId(id: string): boolean {
+  return /^[a-zA-Z0-9_-]{1,128}$/.test(id);
+}
 
 /** GET /api/documents?sessionId=xxx — list this session's uploaded documents. */
 export async function GET(req: NextRequest) {
@@ -36,7 +46,7 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   try {
     const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "anon";
-    if (!rateLimit(`docs:${ip}`, 30, 60 * 60 * 1000)) {
+    if (!(await rateLimitDurable(`docs:${ip}`, 30, 60 * 60 * 1000))) {
       return NextResponse.json(
         { success: false, error: "Too many uploads. Please wait." },
         { status: 429 }
@@ -55,6 +65,12 @@ export async function POST(req: NextRequest) {
         { status: 400 }
       );
     }
+
+    // Reject session IDs that could escape the upload directory.
+    if (!isSafeSessionId(sessionId)) {
+      return NextResponse.json({ success: false, error: "Invalid sessionId." }, { status: 400 });
+    }
+
     // Cap at 3 MB to protect SQLite.
     if (dataUrl.length > 3 * 1024 * 1024 * 1.4) {
       return NextResponse.json(
@@ -73,22 +89,53 @@ export async function POST(req: NextRequest) {
       if (!s) return NextResponse.json({ success: false, error: "Scheme not found" }, { status: 404 });
     }
 
-    const doc = await db.document.create({
-      data: {
-        sessionId,
-        schemeId,
-        docType,
-        label,
-        dataUrl,
-      },
-      select: {
-        id: true,
-        docType: true,
-        label: true,
-        verifyStatus: true,
-        createdAt: true,
-      },
-    });
+    // Parse MIME type and extension from data URL.
+    const mimeMatch = dataUrl.match(/^data:([^;]+);base64,/);
+    const mime = mimeMatch?.[1] ?? "application/octet-stream";
+    const extMap: Record<string, string> = {
+      "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp",
+      "image/gif": "gif", "application/pdf": "pdf",
+    };
+    const ext = extMap[mime] ?? "bin";
+
+    // Decode base64 payload.
+    const base64Data = dataUrl.replace(/^data:[^;]+;base64,/, "");
+    const fileBuffer = Buffer.from(base64Data, "base64");
+
+    // Write to upload/{sessionId}/{uuid}.{ext}
+    const uploadRoot = process.env.UPLOAD_DIR ?? join(process.cwd(), "upload");
+    const sessionDir = join(uploadRoot, sessionId);
+    await mkdir(sessionDir, { recursive: true });
+    const fileName = `${randomUUID()}.${ext}`;
+    const filePath = join(sessionDir, fileName);
+    await writeFile(filePath, fileBuffer);
+
+    // Store the relative path (encrypted) in the DB — NOT the full base64 blob.
+    const relPath = `${sessionId}/${fileName}`;
+    let doc;
+    try {
+      doc = await db.document.create({
+        data: {
+          sessionId,
+          schemeId,
+          docType,
+          label,
+          // Encrypted at rest (AES-256-GCM). Stores file path, not raw blob.
+          dataUrl: encryptString(relPath),
+        },
+        select: {
+          id: true,
+          docType: true,
+          label: true,
+          verifyStatus: true,
+          createdAt: true,
+        },
+      });
+    } catch (dbErr) {
+      // Clean up the file if the DB row failed to create.
+      try { await unlink(filePath); } catch { /* ignore */ }
+      throw dbErr;
+    }
     return NextResponse.json({ success: true, document: doc });
   } catch (err) {
     console.error("[/api/documents POST] error", err);
@@ -96,7 +143,7 @@ export async function POST(req: NextRequest) {
   }
 }
 
-/** DELETE /api/documents?id=xxx&sessionId=yyy — delete a document. */
+/** DELETE /api/documents?id=xxx&sessionId=yyy — delete a document and its file. */
 export async function DELETE(req: NextRequest) {
   try {
     const id = req.nextUrl.searchParams.get("id")?.trim();
@@ -104,6 +151,23 @@ export async function DELETE(req: NextRequest) {
     if (!id || !sessionId) {
       return NextResponse.json({ success: false, error: "id and sessionId required" }, { status: 400 });
     }
+
+    // Fetch the record first so we can remove the file from disk.
+    const doc = await db.document.findFirst({ where: { id, sessionId }, select: { dataUrl: true } });
+    if (doc) {
+      try {
+        const stored = decryptString(doc.dataUrl);
+        // Only attempt file deletion for new-style path entries (not legacy data URLs).
+        if (!stored.startsWith("data:") && !stored.includes("..")) {
+          const uploadRoot = process.env.UPLOAD_DIR ?? join(process.cwd(), "upload");
+          const filePath = join(uploadRoot, stored);
+          if (existsSync(filePath)) await unlink(filePath);
+        }
+      } catch {
+        // Non-fatal: proceed with DB deletion even if file cleanup fails.
+      }
+    }
+
     await db.document.deleteMany({ where: { id, sessionId } });
     return NextResponse.json({ success: true });
   } catch (err) {

@@ -2,6 +2,7 @@
 
 import { useMemo } from "react";
 import { CalendarClock, Bell, ExternalLink } from "lucide-react";
+import Link from "next/link";
 import { useSeva, t } from "@/lib/store";
 import type { SerializedScheme } from "@/lib/scheme";
 import { cn } from "@/lib/utils";
@@ -35,24 +36,22 @@ export function UpcomingDeadlines({ schemes }: Props) {
 
   if (rows.length === 0) return null;
 
-  const tt = (en: string, hi: string) => t(en, hi, lang);
-
   return (
     <section id="deadlines" className="mx-auto w-full max-w-6xl scroll-mt-32 px-4 py-6">
       <div className="mb-3 flex items-center gap-2 border-b-2 border-primary pb-2">
         <CalendarClock className="h-5 w-5 text-primary" aria-hidden />
         <h2 className="font-serif text-lg font-bold text-foreground sm:text-xl">
-          {tt("Upcoming Deadlines", "आगामी अंतिम तिथियाँ", lang)}
+          {t("Upcoming Deadlines", "आगामी अंतिम तिथियाँ", lang)}
         </h2>
       </div>
       <div className="gov-section overflow-x-auto">
         <table className="gov-table">
           <thead>
             <tr>
-              <th style={{ width: "55%" }}>{tt("Scheme", "योजना", lang)}</th>
-              <th style={{ width: "20%" }}>{tt("Deadline", "अंतिम तिथि", lang)}</th>
-              <th style={{ width: "15%" }}>{tt("Days left", "दिन शेष", lang)}</th>
-              <th style={{ width: "10%" }}>{tt("Action", "कार्य", lang)}</th>
+              <th style={{ width: "55%" }}>{t("Scheme", "योजना", lang)}</th>
+              <th style={{ width: "20%" }}>{t("Deadline", "अंतिम तिथि", lang)}</th>
+              <th style={{ width: "15%" }}>{t("Days left", "दिन शेष", lang)}</th>
+              <th style={{ width: "10%" }}>{t("Action", "कार्य", lang)}</th>
             </tr>
           </thead>
           <tbody>
@@ -62,9 +61,9 @@ export function UpcomingDeadlines({ schemes }: Props) {
               return (
                 <tr key={scheme.id}>
                   <td>
-                    <a href={`/schemes/${scheme.slug}`} className="font-semibold text-primary underline underline-offset-2 hover:decoration-2">
+                    <Link href={`/schemes/${scheme.slug}`} className="font-semibold text-primary underline underline-offset-2 hover:decoration-2">
                       {title}
-                    </a>
+                    </Link>
                   </td>
                   <td className="text-sm">
                     {date.toLocaleDateString(lang === "hi" ? "en-IN" : "en-GB", {
@@ -82,18 +81,18 @@ export function UpcomingDeadlines({ schemes }: Props) {
                     >
                       {urgent && <Bell className="h-3 w-3" aria-hidden />}
                       {daysLeft === 0
-                        ? tt("Today", "आज", lang)
-                        : `${daysLeft} ${daysLeft === 1 ? tt("day", "दिन", lang) : tt("days", "दिन", lang)}`}
+                        ? t("Today", "आज", lang)
+                        : `${daysLeft} ${daysLeft === 1 ? t("day", "दिन", lang) : t("days", "दिन", lang)}`}
                     </span>
                   </td>
                   <td>
-                    <a
+                    <Link
                       href={`/schemes/${scheme.slug}`}
                       className="gov-btn inline-flex items-center gap-0.5 border border-primary bg-primary px-2 py-1 text-[11px] font-semibold text-primary-foreground no-underline hover:bg-primary/90"
                     >
-                      {tt("Apply", "आवेदन", lang)}
+                      {t("Apply", "आवेदन", lang)}
                       <ExternalLink className="h-2.5 w-2.5" aria-hidden />
-                    </a>
+                    </Link>
                   </td>
                 </tr>
               );

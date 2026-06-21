@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { useSeva, t } from "@/lib/store";
 import { toast } from "@/hooks/use-toast";
+import { DigiLockerConnect } from "@/components/sevasaathi/digilocker-connect";
 import { cn } from "@/lib/utils";
 
 type Doc = {
@@ -152,7 +153,7 @@ export function DocumentVault() {
     <section id="document-vault" className="mx-auto w-full max-w-6xl scroll-mt-32 px-4 py-8">
       <div className="mb-4 border-b-2 border-primary pb-2">
         <h2 className="font-serif text-xl font-bold text-foreground sm:text-2xl">
-          {tt("Document Vault", "दस्तावेज़ वॉल्ट", lang)}
+          {tt("Document Vault", "दस्तावेज़ वॉल्ट")}
         </h2>
         <p className="text-sm text-muted-foreground">
           {tt(
@@ -161,6 +162,9 @@ export function DocumentVault() {
           )}
         </p>
       </div>
+
+      {/* Pull official documents from DigiLocker */}
+      <DigiLockerConnect onImported={load} />
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         {/* Upload form */}

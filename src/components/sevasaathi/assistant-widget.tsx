@@ -1,18 +1,10 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import {
-  MessageCircle,
-  X,
-  Send,
-  Loader2,
-  Mic,
-  Square,
-} from "lucide-react";
+import { MessageCircle, X, Send, Loader2, Globe, Mic, MicOff } from "lucide-react";
 import { useSeva, t, type Lang } from "@/lib/store";
 import type { SerializedScheme } from "@/lib/scheme";
-import { askAssistant, transcribeAudio } from "@/lib/api";
-import { toast } from "@/hooks/use-toast";
+import { askAssistant } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
 type Msg = { role: "user" | "assistant"; content: string };
@@ -21,6 +13,8 @@ type Props = {
   open: boolean;
   onOpenChange: (v: boolean) => void;
   contextScheme: SerializedScheme | null;
+  initialQuery?: string;
+  onClearInitialQuery?: () => void;
 };
 
 const SUGGESTIONS_EN = [
@@ -36,22 +30,16 @@ const SUGGESTIONS_HI = [
   "क्या 72 वर्ष की उम्र में आयुष्मान भारत मिलेगा?",
 ];
 
-export function AssistantWidget({
-  open,
-  onOpenChange,
-  contextScheme,
-}: Props) {
+export function AssistantWidget({ open, onOpenChange, contextScheme, initialQuery, onClearInitialQuery }: Props) {
   const { lang } = useSeva();
   const [messages, setMessages] = useState<Msg[]>([]);
   const [input, setInput] = useState("");
   const [sending, setSending] = useState(false);
-  const [recording, setRecording] = useState(false);
-  const [transcribing, setTranscribing] = useState(false);
-  const [micSupported, setMicSupported] = useState(true);
+  const [liveSearch, setLiveSearch] = useState(false);
+  const [listening, setListening] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
-  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
-  const chunksRef = useRef<Blob[]>([]);
+  const recognitionRef = useRef<any>(null);
 
   const greeting =
     lang === "hi"
@@ -78,8 +66,9 @@ export function AssistantWidget({
     try {
       const reply = await askAssistant({
         messages: next,
-        lang: lang as Lang,
+        lang: lang === "hi" ? "hi" : "en",
         scheme: contextScheme ?? undefined,
+        liveSearch,
       });
       setMessages((m) => [...m, { role: "assistant", content: reply }]);
     } catch {
@@ -98,77 +87,42 @@ export function AssistantWidget({
     }
   };
 
-  const suggestions = lang === "hi" ? SUGGESTIONS_HI : SUGGESTIONS_EN;
-
-  // Detect microphone support once.
   useEffect(() => {
-    if (typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
-      setMicSupported(false);
+    if (open && initialQuery && initialQuery.trim()) {
+      const q = initialQuery.trim();
+      onClearInitialQuery?.();
+      send(q);
     }
-  }, []);
+  }, [open, initialQuery, onClearInitialQuery]);
 
-  const startRecording = async () => {
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      const mr = new MediaRecorder(stream);
-      chunksRef.current = [];
-      mr.ondataavailable = (e) => {
-        if (e.data.size > 0) chunksRef.current.push(e.data);
-      };
-      mr.onstop = async () => {
-        stream.getTracks().forEach((t) => t.stop());
-        const blob = new Blob(chunksRef.current, { type: mr.mimeType || "audio/webm" });
-        if (blob.size === 0) {
-          setTranscribing(false);
-          return;
-        }
-        // Convert to base64 and transcribe.
-        const reader = new FileReader();
-        reader.onloadend = async () => {
-          const dataUrl = reader.result as string;
-          setTranscribing(true);
-          try {
-            const text = await transcribeAudio(dataUrl);
-            if (text) {
-              setInput(text);
-              inputRef.current?.focus();
-            } else {
-              toast({
-                title: t("Couldn't hear that", "सुनाई नहीं दिया", lang),
-                description: t("Please try speaking again.", "कृपया फिर से बोलकर बताएँ।", lang),
-              });
-            }
-          } catch (e) {
-            toast({
-              title: t("Voice input failed", "आवाज़ इनपुट विफल", lang),
-              description: e instanceof Error ? e.message : t("Please type instead.", "कृपया टाइप करें।", lang),
-              variant: "destructive",
-            });
-          } finally {
-            setTranscribing(false);
-          }
-        };
-        reader.readAsDataURL(blob);
-      };
-      mediaRecorderRef.current = mr;
-      mr.start();
-      setRecording(true);
-    } catch {
-      toast({
-        title: t("Microphone blocked", "माइक ब्लॉक है", lang),
-        description: t("Allow microphone access in your browser to use voice.", "आवाज़ के लिए ब्राउज़र में माइक की अनुमति दें।", lang),
-        variant: "destructive",
-      });
-      setMicSupported(false);
+  const startVoice = () => {
+    const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+    if (!SpeechRecognition) {
+      alert(lang === "hi" ? "इस ब्राउज़र में आवाज़ खोज उपलब्ध नहीं है।" : "Voice search is not available in this browser.");
+      return;
     }
+    const recognition = new SpeechRecognition();
+    recognition.lang = lang === "hi" ? "hi-IN" : "en-IN";
+    recognition.interimResults = false;
+    recognition.maxAlternatives = 1;
+    recognition.onresult = (event: any) => {
+      const transcript = event.results[0][0].transcript;
+      setInput(transcript);
+      setListening(false);
+    };
+    recognition.onerror = () => setListening(false);
+    recognition.onend = () => setListening(false);
+    recognitionRef.current = recognition;
+    recognition.start();
+    setListening(true);
   };
 
-  const stopRecording = () => {
-    if (mediaRecorderRef.current && recording) {
-      mediaRecorderRef.current.stop();
-      setRecording(false);
-    }
+  const stopVoice = () => {
+    recognitionRef.current?.stop();
+    setListening(false);
   };
+
+  const suggestions = lang === "hi" ? SUGGESTIONS_HI : SUGGESTIONS_EN;
 
   return (
     <>
@@ -255,9 +209,13 @@ export function AssistantWidget({
             {sending && (
               <div className="flex gap-2">
                 <span className="gov-mark mt-0.5 shrink-0" aria-hidden>HD</span>
-                <div className="border border-border bg-card px-3 py-2 text-sm text-muted-foreground">
-                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden />{" "}
-                  {t("Please wait…", "कृपया प्रतीक्षा करें…", lang)}
+                <div className="border border-border bg-card px-3 py-2 text-sm text-muted-foreground flex items-center gap-1.5">
+                  <Loader2 className="h-4 w-4 animate-spin text-primary shrink-0" aria-hidden />{" "}
+                  <span>
+                    {liveSearch
+                      ? t("Searching internet live…", "लाइव इंटरनेट खोज जारी…", lang)
+                      : t("Please wait…", "कृपया प्रतीक्षा करें…", lang)}
+                  </span>
                 </div>
               </div>
             )}
@@ -283,6 +241,28 @@ export function AssistantWidget({
             )}
           </div>
 
+          {/* Toolbar for Live Search option */}
+          <div className="flex items-center justify-between border-t border-x border-border bg-secondary/20 px-3 py-1.5 text-xs">
+            <button
+              type="button"
+              onClick={() => setLiveSearch(!liveSearch)}
+              className={cn(
+                "inline-flex items-center gap-1.5 px-2 py-1 border transition-colors",
+                liveSearch
+                  ? "border-accent bg-accent/15 text-accent font-bold"
+                  : "border-border bg-card text-muted-foreground hover:bg-secondary hover:text-foreground"
+              )}
+            >
+              <Globe className="h-3.5 w-3.5" />
+              <span>{t("Live Web Search", "लाइव वेब खोज", lang)}</span>
+            </button>
+            <span className="text-[10px] text-muted-foreground">
+              {liveSearch
+                ? t("Answers from internet", "इंटरनेट से जवाब", lang)
+                : t("Answers from directory", "निर्देशिका से जवाब", lang)}
+            </span>
+          </div>
+
           {/* Input */}
           <form
             onSubmit={(e) => {
@@ -295,39 +275,24 @@ export function AssistantWidget({
               ref={inputRef}
               value={input}
               onChange={(e) => setInput(e.target.value)}
-              placeholder={
-                transcribing
-                  ? t("Listening…", "सुन रहा है…", lang)
-                  : recording
-                  ? t("Recording — tap stop when finished", "रिकॉर्डिंग — समाप्त होने पर स्टॉप दबाएँ", lang)
-                  : t("Type your query…", "अपना प्रश्न लिखें…", lang)
-              }
+              placeholder={t("Type your query…", "अपना प्रश्न लिखें…", lang)}
               className="min-w-0 flex-1 border border-border bg-background px-3 py-2.5 text-sm outline-none focus:border-primary"
               aria-label={t("Your query", "आपका प्रश्न", lang)}
             />
-            {micSupported && (
-              <button
-                type="button"
-                onClick={recording ? stopRecording : startRecording}
-                disabled={sending || transcribing}
-                className={cn(
-                  "gov-btn flex h-10 w-10 shrink-0 items-center justify-center border text-sm font-semibold",
-                  recording
-                    ? "border-destructive bg-destructive text-white"
-                    : "border-border bg-card text-foreground hover:bg-secondary"
-                )}
-                aria-label={recording ? t("Stop recording", "रिकॉर्डिंग रोकें", lang) : t("Speak your query", "अपना प्रश्न बोलें", lang)}
-                aria-pressed={recording}
-              >
-                {transcribing ? (
-                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
-                ) : recording ? (
-                  <Square className="h-4 w-4 fill-current" aria-hidden />
-                ) : (
-                  <Mic className="h-4 w-4" aria-hidden />
-                )}
-              </button>
-            )}
+            <button
+              type="button"
+              onClick={listening ? stopVoice : startVoice}
+              disabled={sending}
+              className={cn(
+                "flex h-10 w-10 shrink-0 items-center justify-center border transition-colors",
+                listening
+                  ? "border-destructive bg-destructive/10 text-destructive animate-pulse"
+                  : "border-border bg-card text-muted-foreground hover:bg-secondary"
+              )}
+              aria-label={listening ? t("Stop recording", "रिकॉर्डिंग रोकें", lang) : t("Speak", "बोलें", lang)}
+            >
+              {listening ? <MicOff className="h-4 w-4" aria-hidden /> : <Mic className="h-4 w-4" aria-hidden />}
+            </button>
             <button
               type="submit"
               disabled={sending || !input.trim()}

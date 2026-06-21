@@ -52,3 +52,6 @@ prompt
 server.log
 # Skills directory
 /skills/
+
+# Uploaded document files (filesystem storage for document vault)
+/upload/

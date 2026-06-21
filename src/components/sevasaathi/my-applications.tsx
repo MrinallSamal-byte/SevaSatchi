@@ -1,6 +1,7 @@
 "use client";
 
 import { FolderOpen, CheckCircle2, Clock, Loader2 } from "lucide-react";
+import Link from "next/link";
 import { useSeva, t } from "@/lib/store";
 import type { SerializedApplication, SerializedScheme } from "@/lib/scheme";
 import { CATEGORY_META } from "@/lib/scheme";
@@ -75,12 +76,12 @@ export function MyApplications({ applications, loading, schemes, onReopen }: Pro
                   <tr key={app.id} className="animate-gov-fade">
                     <td className="text-sm">{String(i + 1).padStart(2, "0")}</td>
                     <td>
-                      <a
+                      <Link
                         href={`/schemes/${app.schemeSlug}`}
                         className="text-left font-semibold text-primary underline underline-offset-2 hover:decoration-2"
                       >
                         {app.schemeTitle}
-                      </a>
+                      </Link>
                     </td>
                     <td className="text-sm">
                       <span className="gov-mark">{meta?.mark ?? "—"}</span>
@@ -109,7 +110,7 @@ export function MyApplications({ applications, loading, schemes, onReopen }: Pro
                       )}
                       {app.referenceNumber && (
                         <span className="mt-0.5 block text-[10px] text-muted-foreground">
-                          {t("Ref", "संदर्भ")}: {app.referenceNumber}
+                          {t("Ref", "संदर्भ", lang)}: {app.referenceNumber}
                         </span>
                       )}
                     </td>

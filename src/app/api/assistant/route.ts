@@ -2,7 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import type { SerializedScheme } from "@/lib/scheme";
 import { serializeScheme } from "@/lib/scheme";
-import { rateLimit } from "@/lib/rate-limit";
+import { rateLimit, rateLimitDurable } from "@/lib/rate-limit";
+import { searchSchemeIds } from "@/lib/fts";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -55,11 +56,20 @@ const SYSTEM_PROMPT_HI = `आप "साथी" हैं — SevaSaathi ऐप 
 - उत्तर छोटे रखें (150 शब्दों से कम)। छोटे पैराग्राफ या क्रमांकित सूची का उपयोग करें। मार्कडाउन टेबल कभी न बनाएँ।
 - केवल सादा पाठ, छोटे फ़ोन पर पढ़ने में आसान।`;
 
-/** Lightweight keyword-based retrieval of the most relevant schemes for a question. */
+/** Retrieve the most relevant schemes for a question using FTS5, with keyword fallback. */
 async function retrieveRelevantSchemes(question: string, limit = 3): Promise<SerializedScheme[]> {
-  const all = await db.scheme.findMany();
+  // Try FTS5 first for accurate, ranked matches.
+  const ids = await searchSchemeIds(question, limit * 3);
+  if (ids.length > 0) {
+    const schemes = await db.scheme.findMany({ where: { id: { in: ids } }, take: limit * 3 });
+    const idOrder = new Map(ids.map((id, i) => [id, i]));
+    schemes.sort((a, b) => (idOrder.get(a.id) ?? 999) - (idOrder.get(b.id) ?? 999));
+    return schemes.slice(0, limit).map(serializeScheme);
+  }
+
+  // Fallback: keyword scoring on a capped set (used when FTS index is empty).
+  const all = await db.scheme.findMany({ take: 200 });
   const q = question.toLowerCase();
-  // Tokenise, drop very short words and common stopwords.
   const stop = new Set([
     "the","a","an","is","are","am","i","my","me","we","for","of","to","in","on","and","or",
     "how","what","which","do","can","will","please","tell","about","this","that","kitna",
@@ -76,10 +86,7 @@ async function retrieveRelevantSchemes(question: string, limit = 3): Promise<Ser
       .join(" ")
       .toLowerCase();
     let score = 0;
-    for (const tk of tokens) {
-      if (hay.includes(tk)) score += 1;
-    }
-    // Boost exact title matches strongly.
+    for (const tk of tokens) if (hay.includes(tk)) score += 1;
     if (s.title.toLowerCase().includes(q) || (s.titleHi ?? "").includes(question)) score += 5;
     return { s, score };
   });
@@ -123,7 +130,7 @@ export async function POST(req: NextRequest) {
   try {
     // Rate limit: 20 requests/hour per IP for the AI assistant.
     const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "anonymous";
-    if (!rateLimit(`assistant:${ip}`, 20, 60 * 60 * 1000)) {
+    if (!(await rateLimitDurable(`assistant:${ip}`, 20, 60 * 60 * 1000))) {
       return NextResponse.json(
         {
           success: false,
@@ -138,6 +145,7 @@ export async function POST(req: NextRequest) {
     const body = await req.json();
     const messages: ChatMessage[] = Array.isArray(body.messages) ? body.messages : [];
     const lang: "en" | "hi" = body.lang === "hi" ? "hi" : "en";
+    const liveSearch = !!body.liveSearch;
 
     const lastUser = [...messages].reverse().find((m) => m.role === "user");
     if (!lastUser || !lastUser.content?.trim()) {
@@ -160,16 +168,44 @@ export async function POST(req: NextRequest) {
     }
     const contextBlock = buildContextBlock(contextSchemes, lang);
 
-    // Dynamically import the SDK (server-only).
-    const ZAI = (await import("z-ai-web-dev-sdk")).default;
-    const zai = await ZAI.create();
+    let webContext = "";
+    if (liveSearch) {
+      try {
+        const { webSearch } = await import("@/lib/websearch");
+        const results = await webSearch(lastUser.content, 4);
+        if (results && results.length > 0) {
+          const items = results.map((r, i) => {
+            return `### WEB RESULT ${i + 1}: ${r.title}
+URL: ${r.url}
+Official Source: ${r.official ? "YES" : "NO"}
+Snippet: ${r.snippet}`;
+          });
+          webContext = `\n\n--- WEB CONTEXT: live internet search results (prioritise official sources) ---
+${items.join("\n\n")}
+--- END WEB CONTEXT ---
+
+Instruction to Assistant: You are explicitly allowed to use the above live WEB CONTEXT results to answer the user's question, even if it is not in the verified schemes CONTEXT. Explain the details in simple, short sentences. Cite the official portal name and URL if available, so the user knows where to apply.`;
+        }
+      } catch (e) {
+        console.error("[assistant websearch] error:", e);
+      }
+    }
+
+    // Get the dynamic AI client configuration.
+    const { getAiClient } = await import("@/lib/ai");
+    const ai = getAiClient();
+
+    if (!ai.client) {
+      throw new Error("No AI client configured");
+    }
 
     // Trim conversation to the last 8 messages to keep it light.
     const trimmed = messages.slice(-8);
 
-    const completion = await zai.chat.completions.create({
+    const completion = await ai.client.chat.completions.create({
+      model: ai.textModel,
       messages: [
-        { role: "assistant", content: systemPrompt + contextBlock },
+        { role: "system", content: systemPrompt + contextBlock + webContext },
         ...trimmed,
       ],
       thinking: { type: "disabled" },

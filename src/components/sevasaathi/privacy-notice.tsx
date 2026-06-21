@@ -15,7 +15,7 @@ export function PrivacyNotice() {
     try {
       const accepted = localStorage.getItem(STORAGE_KEY);
       // Sync external storage (localStorage) → React state on mount.
-      // eslint-disable-next-line react-hooks/set-state-in-effect
+       
       if (!accepted) setShow(true);
     } catch {
       // localStorage may be unavailable.

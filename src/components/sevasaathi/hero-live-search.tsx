@@ -6,6 +6,8 @@ import {
   Loader2,
   ExternalLink,
   X,
+  Mic,
+  MicOff,
 } from "lucide-react";
 import { useSeva, t } from "@/lib/store";
 import { fetchSearchLive, type SearchResult } from "@/lib/api";
@@ -26,9 +28,11 @@ export function HeroLiveSearch() {
   const [loading, setLoading] = useState(false);
   const [results, setResults] = useState<SearchResult[]>([]);
   const [open, setOpen] = useState(false);
+  const [listening, setListening] = useState(false);
   const activeRef = useRef("");
   const abortRef = useRef<AbortController | null>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
+  const recognitionRef = useRef<any>(null);
 
   useEffect(() => {
     const clean = q.trim();
@@ -101,6 +105,33 @@ export function HeroLiveSearch() {
     document.getElementById("live-search")?.scrollIntoView({ behavior: "smooth" });
   };
 
+  const startVoice = () => {
+    const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+    if (!SpeechRecognition) {
+      alert(lang === "hi" ? "इस ब्राउज़र में आवाज़ खोज उपलब्ध नहीं है।" : "Voice search is not available in this browser.");
+      return;
+    }
+    const recognition = new SpeechRecognition();
+    recognition.lang = lang === "hi" ? "hi-IN" : "en-IN";
+    recognition.interimResults = false;
+    recognition.maxAlternatives = 1;
+    recognition.onresult = (event: any) => {
+      const transcript = event.results[0][0].transcript;
+      setQ(transcript);
+      setListening(false);
+    };
+    recognition.onerror = () => setListening(false);
+    recognition.onend = () => setListening(false);
+    recognitionRef.current = recognition;
+    recognition.start();
+    setListening(true);
+  };
+
+  const stopVoice = () => {
+    recognitionRef.current?.stop();
+    setListening(false);
+  };
+
   return (
     <div ref={wrapRef} className="relative mt-5 w-full">
       <form
@@ -145,6 +176,19 @@ export function HeroLiveSearch() {
             </button>
           )}
         </div>
+        <button
+          type="button"
+          onClick={listening ? stopVoice : startVoice}
+          className={cn(
+            "h-12 border px-3 text-sm font-medium transition-colors",
+            listening
+              ? "border-destructive bg-destructive/10 text-destructive animate-pulse"
+              : "border-border bg-card text-muted-foreground hover:bg-secondary hover:text-foreground"
+          )}
+          aria-label={listening ? t("Stop recording", "रिकॉर्डिंग रोकें", lang) : t("Voice search", "आवाज़ से खोजें", lang)}
+        >
+          {listening ? <MicOff className="h-4 w-4" aria-hidden /> : <Mic className="h-4 w-4" aria-hidden />}
+        </button>
         <button
           type="submit"
           className="gov-btn h-12 border border-primary bg-primary px-6 text-sm font-bold uppercase tracking-wide text-primary-foreground no-underline hover:bg-primary/90"

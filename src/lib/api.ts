@@ -52,6 +52,7 @@ export type SearchResponse = {
   query: string;
   count: number;
   results: SearchResult[];
+  error?: string;
 };
 
 export async function fetchSchemes(params: {
@@ -102,6 +103,7 @@ export async function askAssistant(input: {
   messages: { role: "user" | "assistant"; content: string }[];
   lang: "en" | "hi";
   scheme?: SerializedScheme;
+  liveSearch?: boolean;
 }): Promise<string> {
   const data = await jfetch<AssistantResponse>(`/api/assistant`, {
     method: "POST",
@@ -158,31 +160,3 @@ export async function fetchSearchLive(
   return data.results;
 }
 
-/** Fetch TTS audio bytes for a piece of text. Returns a blob URL. */
-export async function fetchTts(text: string, speed = 0.95): Promise<string> {
-  const res = await fetch(`/api/tts`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ text, speed }),
-  });
-  if (!res.ok) {
-    const e = await res.json().catch(() => ({}));
-    throw new Error((e as { error?: string }).error ?? "TTS failed");
-  }
-  const blob = await res.blob();
-  return URL.createObjectURL(blob);
-}
-
-/** Send a recorded audio clip (base64) to be transcribed. */
-export async function transcribeAudio(base64: string): Promise<string> {
-  const res = await fetch(`/api/asr`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ audio: base64 }),
-  });
-  const data = (await res.json()) as { success?: boolean; text?: string; error?: string };
-  if (!res.ok || !data.success) {
-    throw new Error(data.error ?? "Transcription failed");
-  }
-  return data.text ?? "";
-}

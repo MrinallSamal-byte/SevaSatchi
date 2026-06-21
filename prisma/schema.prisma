@@ -43,8 +43,193 @@ model Scheme {
   lastVerifiedAt DateTime @default(now())
   createdAt   DateTime @default(now())
 
+  // --- Provenance & liveness (real-time pipeline) ---------------------------
+  /// The official page this scheme's data was extracted/verified from.
+  sourceUrl   String?
+  sourceName  String?
+  /// When the crawler last extracted this record from its source.
+  extractedAt DateTime?
+  /// Extraction confidence 0..1 (heuristic + verifier agreement).
+  confidence  Float?
+  /// open | closed | unknown — whether applications are currently being accepted.
+  openStatus  String  @default("unknown")
+  /// ok | broken | unknown — health of the official apply link.
+  applyLinkHealth String @default("unknown")
+  crawlSourceId String?
+  crawlSource   Source? @relation(fields: [crawlSourceId], references: [id], onDelete: SetNull)
+
   applications   Application[]
   documentUploads Document[] @relation("SchemeDocumentUploads")
+
+  @@index([category])
+  @@index([openStatus])
+  @@index([featured])
+}
+
+/// An official portal / domain the background crawler scans for schemes & jobs.
+model Source {
+  id          String   @id @default(cuid())
+  host        String   @unique // e.g. "scholarships.gov.in"
+  name        String
+  url         String
+  kind        String   @default("portal") // portal | search | api
+  /// Whether this is an official .gov.in / .nic.in source (trust ranking).
+  official    Boolean  @default(true)
+  enabled     Boolean  @default(true)
+  lastCrawledAt DateTime?
+  lastStatus  String?  // ok | error | skipped
+  createdAt   DateTime @default(now())
+
+  schemes     Scheme[]
+  candidates  SchemeCandidate[]
+}
+
+/// Raw crawl output awaiting verification/dedup before promotion to a Scheme.
+model SchemeCandidate {
+  id          String   @id @default(cuid())
+  sourceId    String?
+  source      Source?  @relation(fields: [sourceId], references: [id], onDelete: SetNull)
+  sourceUrl   String
+  title       String
+  category    String   @default("welfare")
+  rawText     String   // sanitised extracted text (never rendered as HTML)
+  /// JSON of extracted fields (eligibility, documents, deadline, benefit, etc.).
+  extracted   String   @default("{}")
+  confidence  Float    @default(0)
+  status      String   @default("pending") // pending | promoted | rejected | duplicate
+  extractedAt DateTime @default(now())
+
+  @@index([status])
+}
+
+/// A real-time job / employment opportunity discovered by the crawler or scan.
+model Job {
+  id          String   @id @default(cuid())
+  title       String
+  employer    String?
+  location    String?
+  /// Plain-language eligibility summary.
+  eligibility String?
+  startDate   DateTime?
+  endDate     DateTime?
+  applyUrl    String
+  sourceUrl   String?
+  openStatus  String   @default("unknown") // open | closed | unknown
+  audience    String?
+  /// JSON skills/tags array.
+  tags        String   @default("[]")
+  extractedAt DateTime @default(now())
+  createdAt   DateTime @default(now())
+
+  @@index([openStatus])
+}
+
+/// A household — one intake can create linked sub-cases for several members.
+model Family {
+  id        String   @id @default(cuid())
+  sessionId String
+  userId    String?
+  label     String?  // e.g. "Sharma family"
+  createdAt DateTime @default(now())
+
+  members   FamilyMember[]
+
+  @@index([sessionId])
+}
+
+model FamilyMember {
+  id        String   @id @default(cuid())
+  familyId  String
+  family    Family   @relation(fields: [familyId], references: [id], onDelete: Cascade)
+  name      String?
+  role      String   // student | worker | women | senior | child | other
+  age       String?
+  education String?
+  category  String?
+  incomeLakh Float?
+  /// JSON of recommended scheme slugs for this member.
+  recommended String @default("[]")
+  createdAt DateTime @default(now())
+
+  @@index([familyId])
+}
+
+/// A scheduled reminder / nudge for a deadline or drop-off rescue.
+model Reminder {
+  id        String   @id @default(cuid())
+  sessionId String
+  userId    String?
+  schemeId  String?
+  channel   String   @default("inapp") // inapp | sms | whatsapp | push
+  sendAt    DateTime
+  message   String
+  status    String   @default("pending") // pending | sent | failed | cancelled
+  createdAt DateTime @default(now())
+
+  @@index([status, sendAt])
+  @@index([sessionId])
+}
+
+/// DPDP consent record (versioned). One row per consent grant.
+model Consent {
+  id        String   @id @default(cuid())
+  sessionId String
+  userId    String?
+  purpose   String   // discovery | reminders | document_storage | analytics
+  version   String   @default("1.0")
+  granted   Boolean  @default(true)
+  isMinor   Boolean  @default(false)
+  guardianConsent Boolean @default(false)
+  createdAt DateTime @default(now())
+  revokedAt DateTime?
+
+  @@index([sessionId])
+  @@index([userId])
+}
+
+/// Audit trail for searches, scans, selections, status changes, admin actions.
+model AuditEvent {
+  id        String   @id @default(cuid())
+  action    String   // search | scan | scheme_opened | status_change | report_outdated | admin_crawl | data_export | data_delete
+  sessionId String?
+  userId    String?
+  /// JSON detail bag (no PII).
+  detail    String   @default("{}")
+  ip        String?
+  createdAt DateTime @default(now())
+
+  @@index([action, createdAt])
+}
+
+/// Grievance / feedback / "report outdated scheme" submissions.
+model Feedback {
+  id        String   @id @default(cuid())
+  sessionId String?
+  kind      String   @default("general") // general | outdated_scheme | bug | suggestion
+  schemeId  String?
+  message   String
+  contact   String?  // optional phone/email the user chose to share
+  status    String   @default("open") // open | reviewed | resolved
+  createdAt DateTime @default(now())
+
+  @@index([kind, createdAt])
+}
+
+/// DigiLocker OAuth session — lets a citizen pull their official documents.
+/// Tokens are stored encrypted (AES-256-GCM) just like vault documents.
+model DigiLockerToken {
+  id           String   @id @default(cuid())
+  sessionId    String
+  userId       String?
+  accessToken  String   // encrypted
+  refreshToken String?  // encrypted
+  expiresAt    DateTime
+  digilockerId String?
+  name         String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@index([sessionId])
 }
 
 /// A user's in-progress application for a scheme (keyed by browser session).

@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Menu, X } from "lucide-react";
-import { useSeva, t, type FontSize } from "@/lib/store";
+import { useSeva, t, type FontSize, type Lang } from "@/lib/store";
 import { AshokaChakra } from "@/components/ashoka-chakra";
 import { cn } from "@/lib/utils";
 
@@ -18,7 +18,6 @@ const NAV = [
 export function Header() {
   const {
     lang,
-    toggleLang,
     fontSize,
     cycleFontSize,
     highContrast,
@@ -110,15 +109,20 @@ export function Header() {
               {t("Contrast", "कंट्रास्ट", lang)}
             </button>
             <span className="mx-1 hidden text-muted-foreground sm:inline">|</span>
-            {/* Language toggle as text links */}
-            <button
-              type="button"
-              onClick={toggleLang}
-              className="gov-btn text-xs font-semibold underline-offset-2 hover:underline"
-              aria-label={t("Switch language", "भाषा बदलें", lang)}
+            {/* Language selector */}
+            <select
+              value={lang}
+              onChange={(e) => useSeva.getState().setLang(e.target.value as Lang)}
+              className="gov-btn border border-border bg-card px-2 py-0.5 text-xs font-semibold text-foreground hover:bg-secondary focus:outline-none focus:ring-1 focus:ring-primary"
+              aria-label={t("Select language", "भाषा चुनें", lang)}
             >
-              {lang === "en" ? "हिन्दी" : "English"}
-            </button>
+              <option value="en">English</option>
+              <option value="hi">हिन्दी</option>
+              <option value="ta">தமிழ்</option>
+              <option value="te">తెలుగు</option>
+              <option value="bn">বাংলা</option>
+              <option value="mr">मराठी</option>
+            </select>
           </div>
         </div>
       </div>

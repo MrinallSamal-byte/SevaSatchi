@@ -1,6 +1,34 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { rateLimit } from "@/lib/rate-limit";
+import { decryptString } from "@/lib/crypto";
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
+import { existsSync } from "node:fs";
+
+const EXT_TO_MIME: Record<string, string> = {
+  jpg: "image/jpeg",
+  png: "image/png",
+  webp: "image/webp",
+  gif: "image/gif",
+  pdf: "application/pdf",
+};
+
+/** Resolve the stored dataUrl field to a base64 data URL the VLM can consume. */
+async function resolveToDataUrl(stored: string): Promise<string> {
+  // Legacy: value is already a data URL.
+  if (stored.startsWith("data:")) return stored;
+
+  // New-style: value is a relative file path like "sessionId/uuid.jpg"
+  const uploadRoot = process.env.UPLOAD_DIR ?? join(process.cwd(), "upload");
+  const filePath = join(uploadRoot, stored);
+  if (!existsSync(filePath)) throw new Error(`Document file missing on disk: ${stored}`);
+
+  const ext = stored.split(".").pop()?.toLowerCase() ?? "bin";
+  const mime = EXT_TO_MIME[ext] ?? "application/octet-stream";
+  const buf = await readFile(filePath);
+  return `data:${mime};base64,${buf.toString("base64")}`;
+}
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -46,21 +74,26 @@ Examine the image and answer:
 
 Respond in 2-3 short sentences. Do NOT extract or state any personal numbers visible in the document. If you cannot read it, say so.`;
 
-    const ZAI = (await import("z-ai-web-dev-sdk")).default;
-    const zai = await ZAI.create();
+    const { getAiClient } = await import("@/lib/ai");
+    const ai = getAiClient();
 
-    const response = await zai.chat.completions.createVision({
+    if (!ai.client) {
+      throw new Error("No AI client configured");
+    }
+
+    const response = await ai.client.chat.completions.create({
+      model: ai.visionModel,
       messages: [
         {
           role: "user",
           content: [
             { type: "text", text: prompt },
-            { type: "image_url", image_url: { url: doc.dataUrl } },
-          ],
+            { type: "image_url", image_url: { url: await resolveToDataUrl(decryptString(doc.dataUrl)) } },
+          ] as any,
         },
       ],
       thinking: { type: "disabled" },
-    });
+    } as any);
 
     const note = (response.choices[0]?.message?.content ?? "").trim();
     // Simple heuristic status.
