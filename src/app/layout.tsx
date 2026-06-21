@@ -5,6 +5,7 @@ import { Toaster } from "@/components/ui/toaster";
 import { ThemeProvider } from "@/components/theme-provider";
 import { ServiceWorkerRegister } from "@/components/service-worker-register";
 import { AccessibilityApplier } from "@/components/accessibility-applier";
+import { QueryProvider } from "@/components/query-provider";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -119,17 +120,19 @@ export default function RootLayout({
         >
           Skip to main content
         </a>
-        <ThemeProvider
-          attribute="class"
-          defaultTheme="light"
-          enableSystem={false}
-          disableTransitionOnChange
-        >
-          <AccessibilityApplier />
-          {children}
-          <Toaster />
-          <ServiceWorkerRegister />
-        </ThemeProvider>
+        <QueryProvider>
+          <ThemeProvider
+            attribute="class"
+            defaultTheme="light"
+            enableSystem={false}
+            disableTransitionOnChange
+          >
+            <AccessibilityApplier />
+            {children}
+            <Toaster />
+            <ServiceWorkerRegister />
+          </ThemeProvider>
+        </QueryProvider>
       </body>
     </html>
   );

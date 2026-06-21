@@ -129,6 +129,18 @@ export async function fetchSearch(q: string, num = 8): Promise<SearchResult[]> {
 const searchCache = new Map<string, { results: SearchResult[]; at: number }>();
 const SEARCH_CACHE_MS = 5 * 60 * 1000; // 5 minutes
 
+export async function submitFeedback(input: {
+  sessionId?: string;
+  kind: "general" | "outdated_scheme" | "bug" | "suggestion";
+  schemeId?: string;
+  message: string;
+}): Promise<void> {
+  await jfetch<{ success: boolean }>(`/api/feedback`, {
+    method: "POST",
+    body: JSON.stringify(input),
+  });
+}
+
 export async function fetchSearchLive(
   q: string,
   num = 8,

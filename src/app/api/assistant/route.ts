@@ -196,7 +196,11 @@ Instruction to Assistant: You are explicitly allowed to use the above live WEB C
     const ai = getAiClient();
 
     if (!ai.client) {
-      throw new Error("No AI client configured");
+      const msg =
+        lang === "hi"
+          ? "AI सहायक अभी उपलब्ध नहीं है। कृपया अपने नज़दीकी CSC से व्यक्तिगत सहायता लें या हेल्पलाइन 1800-111-555 पर कॉल करें।"
+          : "The AI helper is not available right now. Please visit your nearest Common Service Centre (CSC) for in-person help, or call the helpline at 1800-111-555.";
+      return NextResponse.json({ success: true, reply: msg, fallback: true });
     }
 
     // Trim conversation to the last 8 messages to keep it light.

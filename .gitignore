@@ -55,3 +55,7 @@ server.log
 
 # Uploaded document files (filesystem storage for document vault)
 /upload/
+
+# Dev artifacts
+worklog.md
+package-lock.json

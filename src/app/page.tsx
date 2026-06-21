@@ -3,14 +3,14 @@
 import { useEffect, useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
+import { useQuery } from "@tanstack/react-query";
 import { useSeva, t, tl } from "@/lib/store";
 import { fetchSchemes, fetchApplications } from "@/lib/api";
 import { setAnalyticsSession, trackEvent } from "@/lib/analytics-client";
-import type { SerializedScheme, SerializedApplication } from "@/lib/scheme";
+import type { SerializedScheme } from "@/lib/scheme";
 import { Header } from "@/components/sevasaathi/header";
 import { SchemeResults } from "@/components/sevasaathi/scheme-results";
 import { IntentChooser, type IntentFilter } from "@/components/sevasaathi/intent-chooser";
-import { LifeSituationSearch } from "@/components/sevasaathi/life-situation-search";
 import { JobBoard } from "@/components/sevasaathi/job-board";
 import { EligibilityWizard } from "@/components/sevasaathi/eligibility-wizard";
 import { HeroLiveSearch } from "@/components/sevasaathi/hero-live-search";
@@ -49,50 +49,22 @@ export default function Home() {
     trackEvent("page_view", { page: "home" });
   }, []); // run once on mount
 
-  const [schemes, setSchemes] = useState<SerializedScheme[]>([]);
-  const [schemesLoading, setSchemesLoading] = useState(true);
-  const [apps, setApps] = useState<SerializedApplication[]>([]);
-  const [appsLoading, setAppsLoading] = useState(true);
+  const { data: schemes = [], isLoading: schemesLoading } = useQuery({
+    queryKey: ["schemes"],
+    queryFn: () => fetchSchemes(),
+    staleTime: 2 * 60 * 1000,
+  });
+
+  const { data: apps = [], isLoading: appsLoading } = useQuery({
+    queryKey: ["applications", sessionId],
+    queryFn: () => fetchApplications(sessionId),
+    enabled: !!sessionId,
+    staleTime: 60 * 1000,
+  });
 
   const [assistantOpen, setAssistantOpen] = useState(false);
   const [assistantScheme, setAssistantScheme] = useState<SerializedScheme | null>(null);
   const [assistantInitialQuery, setAssistantInitialQuery] = useState("");
-
-  useEffect(() => {
-    let active = true;
-    (async () => {
-      setSchemesLoading(true);
-      try {
-        const data = await fetchSchemes();
-        if (active) setSchemes(data);
-      } catch {
-        if (active) setSchemes([]);
-      } finally {
-        if (active) setSchemesLoading(false);
-      }
-    })();
-    return () => {
-      active = false;
-    };
-  }, []);
-
-  useEffect(() => {
-    let active = true;
-    (async () => {
-      setAppsLoading(true);
-      try {
-        const data = await fetchApplications(sessionId);
-        if (active) setApps(data);
-      } catch {
-        if (active) setApps([]);
-      } finally {
-        if (active) setAppsLoading(false);
-      }
-    })();
-    return () => {
-      active = false;
-    };
-  }, [sessionId]);
 
   const onAskSaathi = (s: SerializedScheme, q?: string) => {
     setAssistantScheme(s);
@@ -104,13 +76,6 @@ export default function Home() {
   const [browseCategory, setBrowseCategory] = useState("all");
   const [browseQ, setBrowseQ] = useState("");
   const [browseLiveActive, setBrowseLiveActive] = useState(false);
-
-  const onSearchLive = (q: string) => {
-    setBrowseCategory("all");
-    setBrowseQ(q);
-    setBrowseLiveActive(true);
-    scrollTo("scheme-list");
-  };
 
   const scrollTo = (id: string) => {
     document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -164,9 +129,6 @@ export default function Home() {
 
         {/* What do you need help with? */}
         <IntentChooser onPick={onPickIntent} onStartWizard={() => scrollTo("eligibility")} />
-
-        {/* Describe your situation in plain words */}
-        <LifeSituationSearch schemes={schemes} onAsk={onAskSaathi} onSearchLive={onSearchLive} />
 
         {/* 5-question guided assessment (explainable cards) */}
         <WidgetErrorBoundary label="eligibility-wizard">
@@ -309,13 +271,7 @@ export default function Home() {
           </div>
         </div>
 
-        {/* Bottom tricolor strip */}
-        <div className="tricolor-strip no-print" aria-hidden>
-          <span className="tricolor-saffron" />
-          <span className="tricolor-white" />
-          <span className="tricolor-green" />
-        </div>
-      </footer>
+        </footer>
 
       {/* Floating assistant (Help Desk) */}
       <AssistantWidget

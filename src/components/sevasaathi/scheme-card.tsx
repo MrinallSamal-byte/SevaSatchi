@@ -9,6 +9,7 @@ import {
   ChevronDown,
   Clock,
   FileText,
+  Flag,
   MessageCircleQuestion,
   ShieldCheck,
   TriangleAlert,
@@ -18,6 +19,7 @@ import { useSeva, t, type Lang } from "@/lib/store";
 import { CATEGORY_META, type SerializedScheme } from "@/lib/scheme";
 import type { Bilingual } from "@/lib/match";
 import { cn } from "@/lib/utils";
+import { submitFeedback } from "@/lib/api";
 
 type Props = {
   scheme: SerializedScheme;
@@ -51,11 +53,27 @@ function fmtDate(iso: string): string {
  * targets, one clear primary action.
  */
 export function SchemeCard({ scheme: s, reasons, cautions, rank, onAsk }: Props) {
-  const { lang } = useSeva();
+  const { lang, sessionId } = useSeva();
   const tt = (en: string, hi: string) => t(en, hi, lang as Lang);
   const saved = useSeva((st) => st.saved.includes(s.slug));
   const toggleSaved = useSeva((st) => st.toggleSaved);
   const [expanded, setExpanded] = useState(false);
+  const [reported, setReported] = useState(false);
+
+  const reportOutdated = async () => {
+    if (reported) return;
+    try {
+      await submitFeedback({
+        sessionId: sessionId || undefined,
+        kind: "outdated_scheme",
+        schemeId: s.id,
+        message: `Scheme "${s.title}" data appears to be outdated.`,
+      });
+    } catch {
+      // Silently ignore — the thank-you state still shows
+    }
+    setReported(true);
+  };
 
   const meta = CATEGORY_META[s.category] ?? CATEGORY_META.scholarship;
   const title = lang === "hi" && s.titleHi ? s.titleHi : s.title;
@@ -203,16 +221,31 @@ export function SchemeCard({ scheme: s, reasons, cautions, rank, onAsk }: Props)
         )}
       </div>
 
-      {/* View more toggle */}
-      <button
-        type="button"
-        onClick={() => setExpanded((v) => !v)}
-        className="mt-2 inline-flex items-center gap-1 self-start text-xs font-semibold text-primary hover:underline"
-        aria-expanded={expanded}
-      >
-        {expanded ? tt("View less", "कम देखें") : tt("View more", "और देखें")}
-        <ChevronDown className={cn("h-3.5 w-3.5 transition-transform", expanded && "rotate-180")} aria-hidden />
-      </button>
+      {/* View more toggle + report outdated */}
+      <div className="mt-2 flex items-center justify-between">
+        <button
+          type="button"
+          onClick={() => setExpanded((v) => !v)}
+          className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline"
+          aria-expanded={expanded}
+        >
+          {expanded ? tt("View less", "कम देखें") : tt("View more", "और देखें")}
+          <ChevronDown className={cn("h-3.5 w-3.5 transition-transform", expanded && "rotate-180")} aria-hidden />
+        </button>
+        <button
+          type="button"
+          onClick={reportOutdated}
+          disabled={reported}
+          className="inline-flex items-center gap-1 text-[11px] text-muted-foreground hover:text-destructive disabled:cursor-default disabled:text-primary"
+          aria-label={tt("Report outdated information", "पुरानी जानकारी रिपोर्ट करें")}
+          title={tt("Report outdated information", "पुरानी जानकारी रिपोर्ट करें")}
+        >
+          <Flag className="h-3 w-3" aria-hidden />
+          {reported
+            ? tt("Reported — thank you", "रिपोर्ट की — धन्यवाद")
+            : tt("Outdated?", "पुरानी?")}
+        </button>
+      </div>
     </article>
   );
 }

@@ -19,22 +19,11 @@ export function Header() {
   const {
     lang,
     fontSize,
-    cycleFontSize,
+    setFontSize,
     highContrast,
     toggleHighContrast,
   } = useSeva();
   const [navOpen, setNavOpen] = useState(false);
-
-  const fontLabel: Record<FontSize, string> = {
-    normal: "A",
-    large: "A",
-    xlarge: "A",
-  };
-  const fontTitle: Record<FontSize, string> = {
-    normal: lang === "hi" ? "मानक आकार" : "Standard text size",
-    large: lang === "hi" ? "बड़ा आकार" : "Large text size",
-    xlarge: lang === "hi" ? "सबसे बड़ा आकार" : "Extra-large text size",
-  };
 
   const go = (id: string) => {
     setNavOpen(false);
@@ -68,28 +57,30 @@ export function Header() {
             </span>
             <button
               type="button"
-              onClick={cycleFontSize}
-              title={fontTitle[fontSize]}
-              className="gov-btn border border-border bg-card px-2 py-0.5 text-xs font-bold text-foreground hover:bg-secondary"
-              aria-label={`${t("Text size", "लिखाई आकार", lang)}: ${fontTitle[fontSize]}`}
+              onClick={() => setFontSize(fontSize === "xlarge" ? "large" : "normal")}
+              disabled={fontSize === "normal"}
+              title={t("Decrease text size", "लिखाई घटाएँ", lang)}
+              className="gov-btn border border-border bg-card px-2 py-0.5 text-xs font-bold text-foreground hover:bg-secondary disabled:opacity-40"
+              aria-label={t("Decrease text size", "लिखाई घटाएँ", lang)}
             >
               <span className="text-[10px]">A-</span>
             </button>
             <button
               type="button"
-              onClick={cycleFontSize}
-              title={fontTitle[fontSize]}
+              onClick={() => setFontSize("normal")}
+              title={t("Standard text size", "मानक आकार", lang)}
               className="gov-btn border border-border bg-card px-2 py-0.5 text-sm font-bold text-foreground hover:bg-secondary"
-              aria-label={`${t("Text size", "लिखाई आकार", lang)}: ${fontTitle[fontSize]}`}
+              aria-label={t("Standard text size", "मानक आकार", lang)}
             >
               A
             </button>
             <button
               type="button"
-              onClick={cycleFontSize}
-              title={fontTitle[fontSize]}
-              className="gov-btn border border-border bg-card px-2 py-0.5 text-base font-bold text-foreground hover:bg-secondary"
-              aria-label={`${t("Text size", "लिखाई आकार", lang)}: ${fontTitle[fontSize]}`}
+              onClick={() => setFontSize(fontSize === "normal" ? "large" : "xlarge")}
+              disabled={fontSize === "xlarge"}
+              title={t("Increase text size", "लिखाई बढ़ाएँ", lang)}
+              className="gov-btn border border-border bg-card px-2 py-0.5 text-base font-bold text-foreground hover:bg-secondary disabled:opacity-40"
+              aria-label={t("Increase text size", "लिखाई बढ़ाएँ", lang)}
             >
               <span className="text-sm">A+</span>
             </button>
@@ -118,10 +109,6 @@ export function Header() {
             >
               <option value="en">English</option>
               <option value="hi">हिन्दी</option>
-              <option value="ta">தமிழ்</option>
-              <option value="te">తెలుగు</option>
-              <option value="bn">বাংলা</option>
-              <option value="mr">मराठी</option>
             </select>
           </div>
         </div>

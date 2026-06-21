@@ -205,7 +205,7 @@ export function HeroLiveSearch() {
           aria-label={t("Live search results", "लाइव खोज परिणाम", lang)}
         >
           <div className="flex items-center justify-between border-b border-border bg-secondary px-3 py-2 text-xs font-bold uppercase tracking-wide text-foreground">
-            <span className="inline-flex items-center gap-1.5">
+            <span className="inline-flex items-center gap-1.5" aria-live="polite" aria-atomic="true">
               {loading ? (
                 <>
                   <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
@@ -213,7 +213,7 @@ export function HeroLiveSearch() {
                 </>
               ) : (
                 <>
-                  {t("Web results for", "वेब परिणाम", lang)}{" "}
+                  {t(`${results.length} results for`, `${results.length} परिणाम`, lang)}{" "}
                   <span className="lowercase">&ldquo;{debouncedQ}&rdquo;</span>
                 </>
               )}
