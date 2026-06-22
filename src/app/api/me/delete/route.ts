@@ -28,7 +28,7 @@ export async function DELETE(req: NextRequest) {
     // Unlink on-disk document files BEFORE deleting the rows (DPDP erasure must
     // remove the actual file bytes, not just the metadata).
     const docFiles = await db.document.findMany({ where: { sessionId }, select: { dataUrl: true } });
-    const uploadRoot = process.env.UPLOAD_DIR ?? join(process.cwd(), "upload");
+    const uploadRoot = process.env.UPLOAD_DIR ?? join(/*turbopackIgnore: true*/ process.cwd(), "upload");
     await Promise.all(
       docFiles.map(async (d) => {
         try {

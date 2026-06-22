@@ -1,0 +1,24 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "sevasatchi",
+  "main": ".open-next/worker.js",
+  "compatibility_date": "2026-06-22",
+  "observability": {
+    "enabled": true
+  },
+  "compatibility_flags": [
+    "nodejs_compat"
+  ],
+  "assets": {
+    "directory": ".open-next/assets",
+    "binding": "ASSETS"
+  },
+  // Self-reference binding — the "service" value MUST match the "name" above.
+  // OpenNext uses this for ISR revalidation and internal cache management.
+  "services": [
+    {
+      "binding": "WORKER_SELF_REFERENCE",
+      "service": "sevasatchi"
+    }
+  ]
+}
