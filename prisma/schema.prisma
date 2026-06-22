@@ -64,6 +64,8 @@ model Scheme {
   @@index([category])
   @@index([openStatus])
   @@index([featured])
+  // Upcoming-deadline queries filter/sort on deadlineDate.
+  @@index([deadlineDate])
 }
 
 /// An official portal / domain the background crawler scans for schemes & jobs.

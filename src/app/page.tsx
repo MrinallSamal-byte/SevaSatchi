@@ -7,7 +7,7 @@ import { AlertTriangle, RefreshCw } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { useSeva, t, tl } from "@/lib/store";
 import { scrollToId } from "@/lib/utils";
-import { fetchSchemes, fetchApplications } from "@/lib/api";
+import { fetchSchemes, fetchApplications, fetchSession } from "@/lib/api";
 import { setAnalyticsSession, trackEvent } from "@/lib/analytics-client";
 import type { SerializedScheme } from "@/lib/scheme";
 import { Header } from "@/components/sevasaathi/header";
@@ -39,16 +39,23 @@ const SearchPanel = dynamic(
 );
 
 export default function Home() {
-  const { lang, sessionId, ensureSession } = useSeva();
+  const { lang, sessionId } = useSeva();
 
-  // Rehydrate persisted prefs + init analytics session on mount.
-  // Session ID is generated client-side only (avoids hydration mismatch).
+  // Rehydrate persisted prefs, then establish the server-trusted session.
+  // The session id + its authorizing cookie come from the server (/api/session),
+  // never generated on the client — see lib/session.ts.
   useEffect(() => {
     void useSeva.persist.rehydrate();
-    const sid = ensureSession();
-    if (sid) useSeva.setState({ sessionId: sid });
-    setAnalyticsSession(sid);
-    trackEvent("page_view", { page: "home" });
+    (async () => {
+      try {
+        const sid = await fetchSession();
+        useSeva.setState({ sessionId: sid });
+        setAnalyticsSession(sid);
+      } catch {
+        /* offline / server unavailable — per-user features stay disabled */
+      }
+      trackEvent("page_view", { page: "home" });
+    })();
   }, []); // run once on mount
 
   const {
@@ -180,13 +187,15 @@ export default function Home() {
           <FamilyMode schemes={schemes} />
         </WidgetErrorBoundary>
 
-        {/* Upcoming deadlines */}
-        <UpcomingDeadlines schemes={schemes} />
-
-        {/* Latest official updates (live) */}
-        <WidgetErrorBoundary label="news-feed">
-          <NewsFeed />
-        </WidgetErrorBoundary>
+        {/* Upcoming deadlines + latest official updates — two-column panels */}
+        <section id="deadlines" className="mx-auto w-full max-w-6xl scroll-mt-32 px-4 py-6">
+          <div className="grid items-start gap-5 lg:grid-cols-2">
+            <UpcomingDeadlines schemes={schemes} loading={schemesLoading} />
+            <WidgetErrorBoundary label="news-feed">
+              <NewsFeed />
+            </WidgetErrorBoundary>
+          </div>
+        </section>
 
         {/* Browse all — friendly card grid */}
         <SchemeResults

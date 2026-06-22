@@ -1,7 +1,22 @@
 import { db } from "@/lib/db";
 
-/** Ensure the FTS5 virtual table and sync triggers exist. */
-export async function ensureFts() {
+// The DDL below is idempotent but still costs round-trips on the hot search and
+// RAG-retrieval paths. Run it at most once per process.
+let ftsReady: Promise<void> | null = null;
+
+/** Ensure the FTS5 virtual table and sync triggers exist (once per process). */
+export async function ensureFts(): Promise<void> {
+  if (!ftsReady) {
+    ftsReady = doEnsureFts().catch((e) => {
+      // Allow a later retry if the one-time bootstrap failed.
+      ftsReady = null;
+      throw e;
+    });
+  }
+  return ftsReady;
+}
+
+async function doEnsureFts() {
   await db.$executeRawUnsafe(`
     CREATE VIRTUAL TABLE IF NOT EXISTS scheme_fts USING fts5(
       id UNINDEXED,

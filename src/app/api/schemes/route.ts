@@ -49,7 +49,7 @@ export async function GET(req: NextRequest) {
           );
         return NextResponse.json(
           { success: true, count: filtered.length, schemes: filtered.map(serializeScheme) },
-          { headers: { "Cache-Control": "public, s-maxage=120, stale-while-revalidate=600" } }
+          { headers: { "Cache-Control": "public, s-maxage=600, stale-while-revalidate=1800" } }
         );
       }
       // Fall through to JS filter if FTS finds nothing (e.g. index not yet populated).
@@ -82,7 +82,7 @@ export async function GET(req: NextRequest) {
 
     return NextResponse.json(
       { success: true, count: schemes.length, schemes: schemes.map(serializeScheme) },
-      { headers: { "Cache-Control": "public, s-maxage=120, stale-while-revalidate=600" } }
+      { headers: { "Cache-Control": "public, s-maxage=600, stale-while-revalidate=1800" } }
     );
   } catch (err) {
     console.error("[/api/schemes] error", err);

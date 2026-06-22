@@ -33,29 +33,20 @@ const securityHeaders = [
 const nextConfig: NextConfig = {
   output: "standalone",
   typescript: {
-    ignoreBuildErrors: true,
+    // The build now type-checks (the codebase is clean under strict + noImplicitAny).
+    ignoreBuildErrors: false,
   },
-  reactStrictMode: false,
+  reactStrictMode: true,
   devIndicators: false,
   async headers() {
+    // NOTE: per-route Cache-Control is set by the route handlers themselves
+    // (src/app/api/schemes/route.ts) so success and error responses can differ
+    // (no-store on error). Defining it here too would conflict and could cache
+    // 500s — so the scheme cache headers intentionally live only in the routes.
     return [
       {
         source: "/(.*)",
         headers: securityHeaders,
-      },
-      // Cache scheme data at the edge (it changes rarely) and allow stale
-      // revalidation for low-bandwidth users.
-      {
-        source: "/api/schemes",
-        headers: [
-          { key: "Cache-Control", value: "public, s-maxage=86400, stale-while-revalidate=3600" },
-        ],
-      },
-      {
-        source: "/api/schemes/:id",
-        headers: [
-          { key: "Cache-Control", value: "public, s-maxage=86400, stale-while-revalidate=3600" },
-        ],
       },
     ];
   },

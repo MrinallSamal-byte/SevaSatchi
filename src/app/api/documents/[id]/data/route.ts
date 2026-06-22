@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { decryptString } from "@/lib/crypto";
+import { readSession } from "@/lib/session";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { existsSync } from "node:fs";
@@ -26,11 +27,13 @@ export async function GET(
 ) {
   try {
     const { id } = await params;
-    const sessionId = req.nextUrl.searchParams.get("sessionId")?.trim();
+    // Owner is derived from the signed cookie — never from a request param —
+    // so a caller can only read documents belonging to their own session.
+    const sessionId = readSession(req);
     if (!id || !sessionId) {
       return NextResponse.json(
-        { success: false, error: "id and sessionId required" },
-        { status: 400 }
+        { success: false, error: "Unauthorized" },
+        { status: 401 }
       );
     }
 
@@ -66,6 +69,8 @@ export async function GET(
       headers: {
         "Content-Type": contentType,
         "Cache-Control": "private, max-age=3600",
+        // Type is content-verified at upload; still forbid browser MIME sniffing.
+        "X-Content-Type-Options": "nosniff",
       },
     });
   } catch (err) {

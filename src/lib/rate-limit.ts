@@ -5,6 +5,15 @@
  *
  * Returns true if the request is allowed, false if the limit is exceeded.
  */
+import type { NextRequest } from "next/server";
+
+/** Best-effort client IP for rate-limit keys (shared across all routes). */
+export function getClientIp(req: NextRequest): string {
+  const fwd = req.headers.get("x-forwarded-for");
+  if (fwd) return fwd.split(",")[0]?.trim() || "anon";
+  return req.headers.get("x-real-ip")?.trim() || "anon";
+}
+
 const buckets = new Map<string, { count: number; resetAt: number }>();
 
 // Periodically evict expired buckets to avoid memory growth.

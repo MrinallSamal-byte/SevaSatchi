@@ -1,15 +1,23 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
+import { getClientIp, rateLimitDurable } from "@/lib/rate-limit";
+import { getSession, withSessionCookie } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
 
 /**
  * POST /api/event — cookieless analytics event ingestion.
- * Body: { name: string, props?: Record<string,unknown>, sessionId?: string }
- * No PII is stored. Strips suspicious keys defensively.
+ * Body: { name: string, props?: Record<string,unknown> }
+ * The session is taken from the signed cookie; no PII is stored.
  */
 export async function POST(req: NextRequest) {
   try {
+    const ip = getClientIp(req);
+    if (!(await rateLimitDurable(`event:${ip}`, 240, 60 * 60 * 1000))) {
+      return NextResponse.json({ success: false, error: "Too many requests" }, { status: 429 });
+    }
+    const sess = getSession(req);
+
     const body = await req.json();
     const name = String(body.name ?? "").trim().slice(0, 64);
     if (!name) {
@@ -24,17 +32,16 @@ export async function POST(req: NextRequest) {
       if (typeof v === "string" && v.length > 200) safe[k] = v.slice(0, 200);
       else safe[k] = v;
     }
-    const sessionId = body.sessionId ? String(body.sessionId).slice(0, 64) : null;
 
     await db.event.create({
       data: {
         name,
         props: JSON.stringify(safe),
-        sessionId,
+        sessionId: sess.sessionId,
       },
     });
 
-    return NextResponse.json({ success: true });
+    return withSessionCookie(NextResponse.json({ success: true }), sess);
   } catch (err) {
     console.error("[/api/event] error", err);
     return NextResponse.json({ success: false, error: "event failed" }, { status: 500 });

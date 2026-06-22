@@ -1,9 +1,32 @@
 export type AiProvider = "gemini" | "groq" | "none";
 
+/** OpenAI-compatible chat shapes (typed so callers don't need `any`). */
+export type ChatContentPart =
+  | { type: "text"; text: string }
+  | { type: "image_url"; image_url: { url: string } };
+
+export type ChatMessage = {
+  role: "system" | "user" | "assistant";
+  content: string | ChatContentPart[];
+};
+
+export type ChatCompletionRequest = {
+  model: string;
+  messages: ChatMessage[];
+  temperature?: number;
+  max_tokens?: number;
+  /** Provider-specific; stripped before the upstream call. */
+  thinking?: { type: string };
+};
+
+export type ChatCompletion = {
+  choices: { message?: { content?: string | null } }[];
+};
+
 export interface AiClient {
   chat: {
     completions: {
-      create: (body: { model: string; messages: any[]; [key: string]: any }) => Promise<any>;
+      create: (body: ChatCompletionRequest) => Promise<ChatCompletion>;
     };
   };
 }
@@ -15,21 +38,36 @@ export interface AiClientConfig {
   visionModel: string;
 }
 
-async function fetchChatCompletion(baseUrl: string, apiKey: string, body: any) {
+// A hung upstream must not pin the request to maxDuration. Fail fast and let the
+// caller fall back to the bilingual "visit your nearest CSC" reply.
+const AI_TIMEOUT_MS = 18_000;
+
+async function fetchChatCompletion(
+  baseUrl: string,
+  apiKey: string,
+  body: Omit<ChatCompletionRequest, "thinking">
+): Promise<ChatCompletion> {
   const url = `${baseUrl}/chat/completions`;
-  const response = await fetch(url, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "Authorization": `Bearer ${apiKey}`,
-    },
-    body: JSON.stringify(body),
-  });
-  if (!response.ok) {
-    const errText = await response.text();
-    throw new Error(`AI request failed with status ${response.status}: ${errText}`);
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), AI_TIMEOUT_MS);
+  try {
+    const response = await fetch(url, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${apiKey}`,
+      },
+      body: JSON.stringify(body),
+      signal: ctrl.signal,
+    });
+    if (!response.ok) {
+      const errText = await response.text().catch(() => "");
+      throw new Error(`AI request failed with status ${response.status}: ${errText}`);
+    }
+    return (await response.json()) as ChatCompletion;
+  } finally {
+    clearTimeout(timer);
   }
-  return await response.json();
 }
 
 export function getAiClient(): AiClientConfig {
@@ -43,8 +81,8 @@ export function getAiClient(): AiClientConfig {
       client: {
         chat: {
           completions: {
-            create: async (body: any) => {
-              const { thinking, ...rest } = body;
+            create: async (body: ChatCompletionRequest) => {
+              const { thinking: _thinking, ...rest } = body;
               return fetchChatCompletion("https://generativelanguage.googleapis.com/v1beta/openai", key, rest);
             }
           }
@@ -62,8 +100,8 @@ export function getAiClient(): AiClientConfig {
       client: {
         chat: {
           completions: {
-            create: async (body: any) => {
-              const { thinking, ...rest } = body;
+            create: async (body: ChatCompletionRequest) => {
+              const { thinking: _thinking, ...rest } = body;
               return fetchChatCompletion("https://api.groq.com/openai/v1", key, rest);
             }
           }

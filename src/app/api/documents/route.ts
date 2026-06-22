@@ -1,7 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
-import { rateLimitDurable } from "@/lib/rate-limit";
+import { getClientIp, rateLimitDurable } from "@/lib/rate-limit";
+import { getSession, readSession, withSessionCookie } from "@/lib/session";
 import { encryptString, decryptString } from "@/lib/crypto";
+import { sniffDocumentType } from "@/lib/upload";
 import { writeFile, mkdir, unlink } from "node:fs/promises";
 import { join } from "node:path";
 import { randomUUID } from "node:crypto";
@@ -14,15 +16,12 @@ function isSafeSessionId(id: string): boolean {
   return /^[a-zA-Z0-9_-]{1,128}$/.test(id);
 }
 
-/** GET /api/documents?sessionId=xxx — list this session's uploaded documents. */
+/** GET /api/documents — list the caller's own uploaded documents (cookie-scoped). */
 export async function GET(req: NextRequest) {
   try {
-    const sessionId = req.nextUrl.searchParams.get("sessionId")?.trim();
-    if (!sessionId) {
-      return NextResponse.json({ success: false, error: "sessionId required" }, { status: 400 });
-    }
+    const sess = getSession(req);
     const docs = await db.document.findMany({
-      where: { sessionId },
+      where: { sessionId: sess.sessionId },
       orderBy: { createdAt: "desc" },
       select: {
         id: true,
@@ -35,7 +34,10 @@ export async function GET(req: NextRequest) {
         schemeId: true,
       },
     });
-    return NextResponse.json({ success: true, count: docs.length, documents: docs });
+    return withSessionCookie(
+      NextResponse.json({ success: true, count: docs.length, documents: docs }),
+      sess
+    );
   } catch (err) {
     console.error("[/api/documents GET] error", err);
     return NextResponse.json({ success: false, error: "failed" }, { status: 500 });
@@ -45,39 +47,35 @@ export async function GET(req: NextRequest) {
 /** POST /api/documents — upload a document (base64 data URL). */
 export async function POST(req: NextRequest) {
   try {
-    const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "anon";
+    const ip = getClientIp(req);
     if (!(await rateLimitDurable(`docs:${ip}`, 30, 60 * 60 * 1000))) {
       return NextResponse.json(
         { success: false, error: "Too many uploads. Please wait." },
         { status: 429 }
       );
     }
+    // Owner derived from the signed cookie — uploads are bound to the caller.
+    const sess = getSession(req);
+    const sessionId = sess.sessionId;
+
     const body = await req.json();
-    const sessionId = String(body.sessionId ?? "").trim();
     const schemeId = body.schemeId ? String(body.schemeId) : null;
     const docType = String(body.docType ?? "").trim();
     const label = String(body.label ?? "").trim();
-    let dataUrl = String(body.dataUrl ?? "");
+    const dataUrl = String(body.dataUrl ?? "");
 
-    if (!sessionId || !docType || !label || !dataUrl) {
+    if (!docType || !label || !dataUrl) {
       return NextResponse.json(
-        { success: false, error: "sessionId, docType, label, dataUrl required" },
+        { success: false, error: "docType, label, dataUrl required" },
         { status: 400 }
       );
     }
 
-    // Reject session IDs that could escape the upload directory.
+    // Defensive: minted ids are safe, but never trust a value used as a dir name.
     if (!isSafeSessionId(sessionId)) {
-      return NextResponse.json({ success: false, error: "Invalid sessionId." }, { status: 400 });
+      return NextResponse.json({ success: false, error: "Invalid session." }, { status: 400 });
     }
 
-    // Cap at 3 MB to protect SQLite.
-    if (dataUrl.length > 3 * 1024 * 1024 * 1.4) {
-      return NextResponse.json(
-        { success: false, error: "File too large (max 3 MB)." },
-        { status: 413 }
-      );
-    }
     // Validate data-URL prefix.
     if (!dataUrl.startsWith("data:")) {
       return NextResponse.json({ success: false, error: "Invalid file." }, { status: 400 });
@@ -89,18 +87,26 @@ export async function POST(req: NextRequest) {
       if (!s) return NextResponse.json({ success: false, error: "Scheme not found" }, { status: 404 });
     }
 
-    // Parse MIME type and extension from data URL.
-    const mimeMatch = dataUrl.match(/^data:([^;]+);base64,/);
-    const mime = mimeMatch?.[1] ?? "application/octet-stream";
-    const extMap: Record<string, string> = {
-      "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp",
-      "image/gif": "gif", "application/pdf": "pdf",
-    };
-    const ext = extMap[mime] ?? "bin";
-
-    // Decode base64 payload.
+    // Decode the payload and validate by CONTENT (magic bytes), not the
+    // attacker-supplied MIME prefix. Reject anything not in the allowlist.
     const base64Data = dataUrl.replace(/^data:[^;]+;base64,/, "");
     const fileBuffer = Buffer.from(base64Data, "base64");
+
+    // Cap at 3 MB on DECODED bytes (not base64 length).
+    if (fileBuffer.length > 3 * 1024 * 1024) {
+      return NextResponse.json(
+        { success: false, error: "File too large (max 3 MB)." },
+        { status: 413 }
+      );
+    }
+    const sniffed = sniffDocumentType(fileBuffer);
+    if (!sniffed) {
+      return NextResponse.json(
+        { success: false, error: "Unsupported file. Upload a JPG, PNG, WebP, GIF or PDF." },
+        { status: 415 }
+      );
+    }
+    const ext = sniffed.ext;
 
     // Write to upload/{sessionId}/{uuid}.{ext}
     const uploadRoot = process.env.UPLOAD_DIR ?? join(process.cwd(), "upload");
@@ -136,20 +142,21 @@ export async function POST(req: NextRequest) {
       try { await unlink(filePath); } catch { /* ignore */ }
       throw dbErr;
     }
-    return NextResponse.json({ success: true, document: doc });
+    return withSessionCookie(NextResponse.json({ success: true, document: doc }), sess);
   } catch (err) {
     console.error("[/api/documents POST] error", err);
     return NextResponse.json({ success: false, error: "upload failed" }, { status: 500 });
   }
 }
 
-/** DELETE /api/documents?id=xxx&sessionId=yyy — delete a document and its file. */
+/** DELETE /api/documents?id=xxx — delete the caller's own document and its file. */
 export async function DELETE(req: NextRequest) {
   try {
     const id = req.nextUrl.searchParams.get("id")?.trim();
-    const sessionId = req.nextUrl.searchParams.get("sessionId")?.trim();
+    // Owner from the signed cookie — a caller can only delete their own document.
+    const sessionId = readSession(req);
     if (!id || !sessionId) {
-      return NextResponse.json({ success: false, error: "id and sessionId required" }, { status: 400 });
+      return NextResponse.json({ success: false, error: "Unauthorized" }, { status: 401 });
     }
 
     // Fetch the record first so we can remove the file from disk.

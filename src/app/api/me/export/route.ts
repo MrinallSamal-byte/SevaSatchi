@@ -1,22 +1,25 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { audit } from "@/lib/audit";
+import { getSession, withSessionCookie } from "@/lib/session";
+import { getClientIp, rateLimitDurable } from "@/lib/rate-limit";
 
 export const dynamic = "force-dynamic";
 
 /**
- * GET /api/me/export?sessionId=xxx — DPDP data access right.
- * Returns a copy of everything held against this anonymous session. Document
- * file contents are NOT included (only metadata) — the encrypted blobs are not
- * exported for safety.
+ * GET /api/me/export — DPDP data access right.
+ * The session is derived from the signed httpOnly cookie (NOT a request param),
+ * so a caller can only export their OWN data. Document file contents are NOT
+ * included (only metadata) — the encrypted blobs are not exported for safety.
  */
 export async function GET(req: NextRequest) {
   try {
-    const sessionId = req.nextUrl.searchParams.get("sessionId")?.trim();
-    if (!sessionId) {
-      return NextResponse.json({ success: false, error: "sessionId required" }, { status: 400 });
+    const ip = getClientIp(req);
+    if (!(await rateLimitDurable(`export:${ip}`, 10, 60 * 60 * 1000))) {
+      return NextResponse.json({ success: false, error: "Too many requests" }, { status: 429 });
     }
-    const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "anon";
+    const sess = getSession(req);
+    const sessionId = sess.sessionId;
 
     const [applications, documents, events, consents, reminders] = await Promise.all([
       db.application.findMany({ where: { sessionId }, include: { scheme: { select: { title: true, slug: true } } } }),
@@ -31,13 +34,16 @@ export async function GET(req: NextRequest) {
 
     await audit("data_export", { ip, sessionId, detail: { applications: applications.length, documents: documents.length } });
 
-    return NextResponse.json({
-      success: true,
-      exportedAt: new Date().toISOString(),
-      sessionId,
-      note: "Document file contents are not included for safety; only metadata is exported.",
-      data: { applications, documents, events, consents, reminders },
-    });
+    return withSessionCookie(
+      NextResponse.json({
+        success: true,
+        exportedAt: new Date().toISOString(),
+        sessionId,
+        note: "Document file contents are not included for safety; only metadata is exported.",
+        data: { applications, documents, events, consents, reminders },
+      }),
+      sess
+    );
   } catch (err) {
     console.error("[/api/me/export] error", err);
     return NextResponse.json({ success: false, error: "Export failed" }, { status: 500 });

@@ -22,7 +22,7 @@ import Link from "next/link";
 import { useSeva, t } from "@/lib/store";
 import type { SerializedScheme, SerializedApplication, StatusEntry } from "@/lib/scheme";
 import { CATEGORY_META } from "@/lib/scheme";
-import { saveApplication } from "@/lib/api";
+import { saveApplication, fetchSession } from "@/lib/api";
 import { toast } from "@/hooks/use-toast";
 import { ShareButtons } from "@/components/sevasaathi/share-buttons";
 import { Progress } from "@/components/ui/progress";
@@ -46,15 +46,20 @@ type Props = {
 };
 
 export function SchemePageClient({ scheme, meta, verifiedLabel }: Props) {
-  const { lang, sessionId, ensureSession } = useSeva();
+  const { lang, sessionId } = useSeva();
 
-  // Ensure a session ID exists (for direct visits from search results).
+  // Establish the server-trusted session (sets the authorizing cookie) for
+  // direct visits to a scheme page from search results.
   useEffect(() => {
     void useSeva.persist.rehydrate();
-    if (!sessionId) {
-      const sid = ensureSession();
-      if (sid) useSeva.setState({ sessionId: sid });
-    }
+    (async () => {
+      try {
+        const sid = await fetchSession();
+        useSeva.setState({ sessionId: sid });
+      } catch {
+        /* offline — saved progress just won't load */
+      }
+    })();
   }, []); // run once on mount
   const [completed, setCompleted] = useState<number[]>([]);
   const [status, setStatus] = useState("not_started");

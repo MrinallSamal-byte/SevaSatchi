@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
-import { rateLimit } from "@/lib/rate-limit";
+import { getClientIp, rateLimitDurable } from "@/lib/rate-limit";
 import { sendSms, smsIsDevMode } from "@/lib/sms";
 import { audit } from "@/lib/audit";
 
@@ -16,8 +16,8 @@ export const dynamic = "force-dynamic";
  */
 export async function POST(req: NextRequest) {
   try {
-    const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "anon";
-    if (!rateLimit(`otp-req-ip:${ip}`, 5, 60 * 60 * 1000)) {
+    const ip = getClientIp(req);
+    if (!(await rateLimitDurable(`otp-req-ip:${ip}`, 5, 60 * 60 * 1000))) {
       return NextResponse.json(
         { success: false, error: "Too many OTP requests. Please wait an hour." },
         { status: 429 }
@@ -32,7 +32,7 @@ export async function POST(req: NextRequest) {
       );
     }
     // Per-phone cap: protects a target number from OTP-bombing.
-    if (!rateLimit(`otp-req-phone:${phone}`, 5, 60 * 60 * 1000)) {
+    if (!(await rateLimitDurable(`otp-req-phone:${phone}`, 5, 60 * 60 * 1000))) {
       return NextResponse.json(
         { success: false, error: "Too many codes sent to this number. Please wait." },
         { status: 429 }

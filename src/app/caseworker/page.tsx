@@ -9,8 +9,6 @@ import { CATEGORY_META } from "@/lib/scheme";
 import { Progress } from "@/components/ui/progress";
 import { Input } from "@/components/ui/input";
 
-const STORAGE_KEY = "sevasaathi-caseworker-passcode";
-
 export default function CaseworkerPage() {
   const { lang } = useSeva();
   const [passcode, setPasscode] = useState("");
@@ -20,46 +18,67 @@ export default function CaseworkerPage() {
   const [error, setError] = useState<string | null>(null);
   const [q, setQ] = useState("");
 
+  // Try the existing role cookie on mount — if still valid, skip the login form.
   useEffect(() => {
-    const saved = sessionStorage.getItem(STORAGE_KEY);
-    if (saved) {
-      setPasscode(saved);
-      setAuthed(true);
-    }
+    void load();
   }, []);
 
-  const load = async (code: string) => {
+  /** Fetch applications using the httpOnly role cookie. Returns false if unauthed. */
+  const load = async (): Promise<boolean> => {
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch(`/api/caseworker?passcode=${encodeURIComponent(code)}`);
+      const res = await fetch("/api/caseworker", { credentials: "same-origin" });
       const data = await res.json();
       if (!res.ok || !data.success) {
-        setError(data.error || "Unauthorised");
         setAuthed(false);
-        sessionStorage.removeItem(STORAGE_KEY);
-        return;
+        return false;
       }
       setApps(data.applications);
       setAuthed(true);
-      sessionStorage.setItem(STORAGE_KEY, code);
+      return true;
     } catch {
       setError("Failed to load");
+      return false;
     } finally {
       setLoading(false);
     }
   };
 
-  const submit = (e: React.FormEvent) => {
+  const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    load(passcode);
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/caseworker", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        body: JSON.stringify({ passcode }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        setError(data.error || "Unauthorised");
+        return;
+      }
+      setPasscode(""); // never keep the secret in component state
+      await load();
+    } catch {
+      setError("Failed to sign in");
+    } finally {
+      setLoading(false);
+    }
   };
 
-  const logout = () => {
+  const logout = async () => {
+    try {
+      await fetch("/api/caseworker", { method: "DELETE", credentials: "same-origin" });
+    } catch {
+      /* clear local state regardless */
+    }
     setAuthed(false);
     setPasscode("");
     setApps([]);
-    sessionStorage.removeItem(STORAGE_KEY);
   };
 
   const tt = (en: string, hi: string) => t(en, hi, lang);
@@ -111,8 +130,8 @@ export default function CaseworkerPage() {
             </button>
             <p className="text-[11px] text-muted-foreground">
               {tt(
-                "Demo passcode: seva2026 (set CASEWORKER_PASSCODE env var in production).",
-                "डेमो पासकोड: seva2026 (उत्पादन में CASEWORKER_PASSCODE env वैरिएबल सेट करें)।"
+                "Authorised caseworkers and partner NGOs only. Contact the administrator for access.",
+                "केवल अधिकृत केसवर्कर एवं साझेदार एनजीओ। पहुँच हेतु प्रशासक से संपर्क करें।"
               )}
             </p>
             <Link href="/" className="block text-center text-xs font-semibold text-primary underline">

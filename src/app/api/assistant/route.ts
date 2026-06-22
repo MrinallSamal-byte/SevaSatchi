@@ -206,23 +206,30 @@ Instruction to Assistant: You are explicitly allowed to use the above live WEB C
     // Trim conversation to the last 8 messages to keep it light.
     const trimmed = messages.slice(-8);
 
-    const completion = await ai.client.chat.completions.create({
-      model: ai.textModel,
-      messages: [
-        { role: "system", content: systemPrompt + contextBlock + webContext },
-        ...trimmed,
-      ],
-      thinking: { type: "disabled" },
-    });
+    const softFallback =
+      lang === "hi"
+        ? "माफ़ कीजिए, मुझे अभी जवाब देने में परेशानी हो रही है। कृपया थोड़ी देर बाद कोशिश करें या अपने नज़दीकी CSC से मिलें।"
+        : "Sorry, I'm having trouble replying right now. Please try again in a moment, or visit your nearest CSC for help.";
 
-    const reply = completion.choices[0]?.message?.content?.trim();
+    let reply: string | undefined;
+    try {
+      const completion = await ai.client.chat.completions.create({
+        model: ai.textModel,
+        messages: [
+          { role: "system", content: systemPrompt + contextBlock + webContext },
+          ...trimmed,
+        ],
+        thinking: { type: "disabled" },
+      });
+      reply = completion.choices[0]?.message?.content?.trim() || undefined;
+    } catch (aiErr) {
+      // Timeout (AbortError) or upstream failure — degrade gracefully rather
+      // than holding the request open or surfacing a 500 to the citizen.
+      console.error("[/api/assistant] AI call failed", aiErr);
+    }
 
     if (!reply) {
-      const fallback =
-        lang === "hi"
-          ? "माफ़ कीजिए, मुझे अभी जवाब देने में परेशानी हो रही है। कृपया थोड़ी देर बाद कोशिश करें या अपने नज़दीकी CSC से मिलें।"
-          : "Sorry, I'm having trouble replying right now. Please try again in a moment, or visit your nearest CSC for help.";
-      return NextResponse.json({ success: true, reply: fallback, fallback: true });
+      return NextResponse.json({ success: true, reply: softFallback, fallback: true });
     }
 
     return NextResponse.json({ success: true, reply });

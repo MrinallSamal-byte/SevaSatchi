@@ -91,7 +91,10 @@ export function serializeScheme(s: Scheme): SerializedScheme {
   };
 }
 
-export function serializeApplication(a: Application & { scheme?: Scheme | null }): SerializedApplication {
+/** Only the scheme fields serializeApplication needs (lets callers use a narrow select). */
+export type SchemeSummary = Pick<Scheme, "slug" | "title" | "icon" | "category">;
+
+export function serializeApplication(a: Application & { scheme?: SchemeSummary | null }): SerializedApplication {
   return {
     id: a.id,
     sessionId: a.sessionId,

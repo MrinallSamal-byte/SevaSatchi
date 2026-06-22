@@ -1,29 +1,32 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { serializeApplication } from "@/lib/scheme";
+import { getSession, withSessionCookie } from "@/lib/session";
+import { getClientIp, rateLimitDurable } from "@/lib/rate-limit";
 
 export const dynamic = "force-dynamic";
 
-/** GET /api/applications?sessionId=xxx — list this session's saved applications. */
+// Only the four fields serializeApplication actually reads — avoids dragging
+// every Scheme column (eligibility/documents/steps JSON) across the wire.
+const SCHEME_SUMMARY = { select: { slug: true, title: true, icon: true, category: true } } as const;
+
+/** GET /api/applications — list the caller's own saved applications (cookie-scoped). */
 export async function GET(req: NextRequest) {
   try {
-    const sessionId = req.nextUrl.searchParams.get("sessionId")?.trim();
-    if (!sessionId) {
-      return NextResponse.json(
-        { success: false, error: "sessionId is required" },
-        { status: 400 }
-      );
-    }
+    const sess = getSession(req);
     const apps = await db.application.findMany({
-      where: { sessionId },
-      include: { scheme: true },
+      where: { sessionId: sess.sessionId },
+      include: { scheme: SCHEME_SUMMARY },
       orderBy: { updatedAt: "desc" },
     });
-    return NextResponse.json({
-      success: true,
-      count: apps.length,
-      applications: apps.map(serializeApplication),
-    });
+    return withSessionCookie(
+      NextResponse.json({
+        success: true,
+        count: apps.length,
+        applications: apps.map(serializeApplication),
+      }),
+      sess
+    );
   } catch (err) {
     console.error("[/api/applications GET] error", err);
     return NextResponse.json(
@@ -38,12 +41,18 @@ export async function GET(req: NextRequest) {
  */
 export async function POST(req: NextRequest) {
   try {
+    const ip = getClientIp(req);
+    if (!(await rateLimitDurable(`apps:${ip}`, 120, 60 * 60 * 1000))) {
+      return NextResponse.json({ success: false, error: "Too many requests" }, { status: 429 });
+    }
+    const sess = getSession(req);
+    const sessionId = sess.sessionId;
+
     const body = await req.json();
-    const sessionId = String(body.sessionId ?? "").trim();
     const schemeId = String(body.schemeId ?? "").trim();
-    if (!sessionId || !schemeId) {
+    if (!schemeId) {
       return NextResponse.json(
-        { success: false, error: "sessionId and schemeId are required" },
+        { success: false, error: "schemeId is required" },
         { status: 400 }
       );
     }
@@ -90,13 +99,13 @@ export async function POST(req: NextRequest) {
         statusHistory: JSON.stringify(statusHistory ?? []),
       },
       update: updateData,
-      include: { scheme: true },
+      include: { scheme: SCHEME_SUMMARY },
     });
 
-    return NextResponse.json({
-      success: true,
-      application: serializeApplication(app),
-    });
+    return withSessionCookie(
+      NextResponse.json({ success: true, application: serializeApplication(app) }),
+      sess
+    );
   } catch (err) {
     console.error("[/api/applications POST] error", err);
     return NextResponse.json(

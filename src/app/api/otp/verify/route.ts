@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
-import { rateLimit } from "@/lib/rate-limit";
+import { getClientIp, rateLimitDurable } from "@/lib/rate-limit";
 import { signToken } from "@/lib/auth";
 import { audit } from "@/lib/audit";
 
@@ -10,12 +10,13 @@ export const dynamic = "force-dynamic";
  * POST /api/otp/verify
  * Body: { phone: string, code: string }
  * Verifies the OTP against its stored hash, creates/updates a User, and returns
- * a signed session token. Rate-limited per IP and per phone to bound guessing.
+ * a signed session token. Durably rate-limited per IP and per phone to bound
+ * guessing across instances.
  */
 export async function POST(req: NextRequest) {
   try {
-    const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "anon";
-    if (!rateLimit(`otp-verify-ip:${ip}`, 20, 60 * 60 * 1000)) {
+    const ip = getClientIp(req);
+    if (!(await rateLimitDurable(`otp-verify-ip:${ip}`, 20, 60 * 60 * 1000))) {
       return NextResponse.json(
         { success: false, error: "Too many attempts. Please wait." },
         { status: 429 }
@@ -28,7 +29,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ success: false, error: "Invalid phone or code." }, { status: 400 });
     }
     // Per-phone guess cap.
-    if (!rateLimit(`otp-verify-phone:${phone}`, 10, 60 * 60 * 1000)) {
+    if (!(await rateLimitDurable(`otp-verify-phone:${phone}`, 10, 60 * 60 * 1000))) {
       return NextResponse.json(
         { success: false, error: "Too many attempts for this number. Request a new code." },
         { status: 429 }
@@ -52,7 +53,18 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ success: false, error: "Incorrect code." }, { status: 400 });
     }
 
-    await db.otp.update({ where: { id: otp.id }, data: { consumed: true } });
+    // Atomic single-use consume — guards the TOCTOU race where two concurrent
+    // requests both pass the hash check before either marks the code used.
+    const consumed = await db.otp.updateMany({
+      where: { id: otp.id, consumed: false },
+      data: { consumed: true },
+    });
+    if (consumed.count === 0) {
+      return NextResponse.json(
+        { success: false, error: "Code already used. Request a new code." },
+        { status: 400 }
+      );
+    }
     const user = await db.user.upsert({ where: { phone }, create: { phone }, update: {} });
     const token = signToken(user.id, user.role);
     await audit("otp_verify_ok", { ip, userId: user.id });

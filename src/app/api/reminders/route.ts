@@ -1,25 +1,24 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
-import { rateLimitDurable } from "@/lib/rate-limit";
+import { getClientIp, rateLimitDurable } from "@/lib/rate-limit";
+import { getSession, withSessionCookie } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
 
-/** POST /api/reminders — create a deadline reminder */
+/** POST /api/reminders — create a deadline reminder for the caller's session. */
 export async function POST(req: NextRequest) {
   try {
-    const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "anon";
+    const ip = getClientIp(req);
     if (!(await rateLimitDurable(`reminders:${ip}`, 20, 60 * 60 * 1000))) {
       return NextResponse.json({ success: false, error: "Too many requests" }, { status: 429 });
     }
+    const sess = getSession(req);
+    const sessionId = sess.sessionId;
+
     const body = await req.json();
-    const sessionId = String(body.sessionId ?? "").trim();
     const schemeId = body.schemeId ? String(body.schemeId) : undefined;
     const sendAtStr = body.sendAt ? String(body.sendAt) : undefined;
     const message = body.message ? String(body.message).slice(0, 500) : "Reminder: A scheme deadline is approaching. Visit SevaSaathi to check details.";
-
-    if (!sessionId) {
-      return NextResponse.json({ success: false, error: "sessionId required" }, { status: 400 });
-    }
 
     // Validate phone before setting the channel — only accept a valid 10-digit number.
     const rawPhone = body.phone ? String(body.phone).replace(/\D/g, "") : undefined;
@@ -54,26 +53,26 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    return NextResponse.json({ success: true, reminder: { id: reminder.id, sendAt: reminder.sendAt, channel } });
+    return withSessionCookie(
+      NextResponse.json({ success: true, reminder: { id: reminder.id, sendAt: reminder.sendAt, channel } }),
+      sess
+    );
   } catch (err) {
     console.error("[/api/reminders POST] error", err);
     return NextResponse.json({ success: false, error: "Failed to create reminder" }, { status: 500 });
   }
 }
 
-/** GET /api/reminders?sessionId=xxx — list reminders for a session */
+/** GET /api/reminders — list the caller's own reminders (cookie-scoped). */
 export async function GET(req: NextRequest) {
   try {
-    const sessionId = req.nextUrl.searchParams.get("sessionId")?.trim();
-    if (!sessionId) {
-      return NextResponse.json({ success: false, error: "sessionId required" }, { status: 400 });
-    }
+    const sess = getSession(req);
     const reminders = await db.reminder.findMany({
-      where: { sessionId },
+      where: { sessionId: sess.sessionId },
       orderBy: { sendAt: "asc" },
       select: { id: true, schemeId: true, channel: true, sendAt: true, status: true, message: true },
     });
-    return NextResponse.json({ success: true, reminders });
+    return withSessionCookie(NextResponse.json({ success: true, reminders }), sess);
   } catch (err) {
     console.error("[/api/reminders GET] error", err);
     return NextResponse.json({ success: false, error: "Failed to fetch reminders" }, { status: 500 });

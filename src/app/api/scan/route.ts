@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { serializeScheme } from "@/lib/scheme";
 import { runScan, type ScanEvent } from "@/lib/crawler/pipeline";
-import { rateLimit } from "@/lib/rate-limit";
+import { getClientIp, rateLimit } from "@/lib/rate-limit";
 import { audit } from "@/lib/audit";
 
 export const dynamic = "force-dynamic";
@@ -18,7 +18,7 @@ export async function GET(req: NextRequest) {
   if (!q) {
     return NextResponse.json({ success: false, error: "Query (q) is required" }, { status: 400 });
   }
-  const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "anon";
+  const ip = getClientIp(req);
   if (!rateLimit(`scan:${ip}`, 20, 60 * 60 * 1000)) {
     return NextResponse.json(
       { success: false, error: "Too many scans. Please wait a moment." },
@@ -26,16 +26,17 @@ export async function GET(req: NextRequest) {
     );
   }
 
-  const rows = await db.scheme.findMany();
-  const schemes = rows.map(serializeScheme);
-  void audit("scan", { ip, detail: { qlen: q.length } });
-
   const encoder = new TextEncoder();
   const stream = new ReadableStream<Uint8Array>({
     async start(controller) {
       const send = (e: ScanEvent) =>
         controller.enqueue(encoder.encode(`data: ${JSON.stringify(e)}\n\n`));
       try {
+        // Inside the try so a DB/serialization failure emits a friendly SSE
+        // error event instead of escaping as a raw uncaught 500.
+        const rows = await db.scheme.findMany();
+        const schemes = rows.map(serializeScheme);
+        void audit("scan", { ip, detail: { qlen: q.length } });
         for await (const event of runScan(q, schemes)) {
           send(event);
         }

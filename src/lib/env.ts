@@ -24,12 +24,26 @@ export function assertProductionEnv(): void {
 
   if (DEV_DEFAULTS.has(process.env.AUTH_SECRET)) {
     problems.push("AUTH_SECRET is unset or still the dev default");
+  } else if ((process.env.AUTH_SECRET ?? "").length < 16) {
+    problems.push("AUTH_SECRET is too short (use at least 16 random characters)");
   }
   if (!env.databaseUrl) {
     problems.push("DATABASE_URL is not set");
   }
+  // The encryption key must be present AND a valid base64 32-byte key, or the
+  // document vault would fail closed only lazily at first use. Validate at boot.
   if (!env.encryptionKey) {
-    problems.push("APP_ENCRYPTION_KEY is not set (document vault would use a derived dev key)");
+    problems.push("APP_ENCRYPTION_KEY is not set (required for the document vault)");
+  } else {
+    let keyBytes = 0;
+    try {
+      keyBytes = Buffer.from(env.encryptionKey, "base64").length;
+    } catch {
+      keyBytes = 0;
+    }
+    if (keyBytes !== 32) {
+      problems.push("APP_ENCRYPTION_KEY must be a base64-encoded 32-byte key");
+    }
   }
   if (env.smsProvider === "console") {
     problems.push("SMS_PROVIDER=console in production (OTP codes would be shown on screen, not sent)");

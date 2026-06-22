@@ -55,6 +55,20 @@ export type SearchResponse = {
   error?: string;
 };
 
+/**
+ * Establish (or read) the server session. This sets the httpOnly signed session
+ * cookie that authorizes all per-user data routes and returns the canonical
+ * session id so the client keys its UI/query cache to the same value.
+ */
+export async function fetchSession(): Promise<string> {
+  const res = await fetch("/api/session", { credentials: "same-origin" });
+  const data = (await res.json()) as { success: boolean; sessionId: string };
+  if (!res.ok || !data.success || !data.sessionId) {
+    throw new Error("Could not establish session");
+  }
+  return data.sessionId;
+}
+
 export async function fetchSchemes(params: {
   category?: string;
   q?: string;

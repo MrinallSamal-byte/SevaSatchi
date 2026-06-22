@@ -3,7 +3,10 @@
 //  - App shell (HTML/JS/CSS/static assets): stale-while-revalidate
 //  - Scheme data (/api/schemes): cache-first with revalidation (changes rarely)
 //  - Everything else (POST/AI/TTS): network only (never cache writes/AI)
-const VERSION = "sevasaathi-v1";
+// Bump VERSION on each release so activate() purges the previous caches and
+// clients pick up the new shell. (Navigations are network-first below, so an
+// online user always gets fresh HTML even before a version bump.)
+const VERSION = "sevasaathi-v2";
 const SHELL_CACHE = `${VERSION}-shell`;
 const DATA_CACHE = `${VERSION}-data`;
 const SHELL_ASSETS = [
@@ -59,20 +62,22 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // Same-origin navigation/static assets: stale-while-revalidate.
+  // Same-origin navigation/static assets: NETWORK-FIRST with cache fallback.
+  // Online users always get the freshly-deployed shell (no stale HTML pointing
+  // at purged JS chunks); offline users still get the last cached copy.
   if (url.origin === self.location.origin) {
     event.respondWith(
       caches.open(SHELL_CACHE).then(async (cache) => {
-        const cached = await cache.match(req);
-        const network = fetch(req)
-          .then((res) => {
-            if (res && res.ok && (req.mode === "navigate" || res.type === "basic")) {
-              cache.put(req, res.clone());
-            }
-            return res;
-          })
-          .catch(() => cached || caches.match("/"));
-        return cached || network;
+        try {
+          const res = await fetch(req);
+          if (res && res.ok && (req.mode === "navigate" || res.type === "basic")) {
+            cache.put(req, res.clone());
+          }
+          return res;
+        } catch {
+          const cached = await cache.match(req);
+          return cached || (await caches.match("/")) || Response.error();
+        }
       })
     );
   }

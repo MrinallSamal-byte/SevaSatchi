@@ -25,16 +25,30 @@ export function isOfficialHost(host: string): boolean {
   return OFFICIAL_RE.test(host || "");
 }
 
+// Shared, process-wide result cache so identical queries (notably the fixed
+// /api/news query rendered on every home load) hit the upstream once per window
+// instead of once per visitor — which also avoids DDG rate-limiting the scraper.
+const CACHE_TTL_MS = 15 * 60 * 1000;
+const FETCH_TIMEOUT_MS = 8_000;
+const cache = new Map<string, { at: number; results: WebResult[] }>();
+
 /**
  * Live web search biased toward official Government of India sources, with
- * official .gov.in/.nic.in results surfaced first. Throws if the AI SDK is
- * unavailable (callers should catch and degrade gracefully).
+ * official .gov.in/.nic.in results surfaced first. Cached for 15 min and bounded
+ * by an 8s timeout. Throws if the upstream is unavailable (callers degrade).
  */
 export async function webSearch(query: string, num = 8): Promise<WebResult[]> {
   const n = Math.min(10, Math.max(3, num));
+  const cacheKey = `${query}::${n}`;
+  const hit = cache.get(cacheKey);
+  if (hit && Date.now() - hit.at < CACHE_TTL_MS) return hit.results;
+
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), FETCH_TIMEOUT_MS);
   try {
     const url = `https://html.duckduckgo.com/html/?q=${encodeURIComponent(query + " India government official scheme")}`;
     const res = await fetch(url, {
+      signal: ctrl.signal,
       headers: {
         "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
       }
@@ -84,9 +98,18 @@ export async function webSearch(query: string, num = 8): Promise<WebResult[]> {
     }
     const official = results.filter((r) => r.official);
     const others = results.filter((r) => !r.official);
-    return [...official, ...others].slice(0, n);
+    const ranked = [...official, ...others].slice(0, n);
+
+    cache.set(cacheKey, { at: Date.now(), results: ranked });
+    if (cache.size > 100) {
+      const oldest = cache.keys().next().value;
+      if (oldest) cache.delete(oldest);
+    }
+    return ranked;
   } catch (err) {
     console.error("DDG web search error:", err);
     throw err;
+  } finally {
+    clearTimeout(timer);
   }
 }

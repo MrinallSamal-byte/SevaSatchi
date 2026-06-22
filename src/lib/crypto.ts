@@ -23,8 +23,13 @@ function getKey(): Buffer {
     cachedKey = buf;
     return buf;
   }
-  // Dev fallback: derive a stable key from AUTH_SECRET. Acceptable for local
-  // dev; production MUST set APP_ENCRYPTION_KEY (asserted at boot in env.ts).
+  // Fail closed in production: NEVER encrypt citizen documents under a key
+  // derived from AUTH_SECRET. A missing key must stop the vault, not silently
+  // downgrade to a guessable key. (env.ts also asserts this at boot.)
+  if (process.env.NODE_ENV === "production") {
+    throw new Error("APP_ENCRYPTION_KEY is required in production");
+  }
+  // Dev-only fallback: derive a stable key from AUTH_SECRET for local testing.
   const secret = process.env.AUTH_SECRET || "dev-secret-change-in-prod";
   cachedKey = crypto.scryptSync(secret, "sevasaathi-doc-vault", 32);
   return cachedKey;

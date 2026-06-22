@@ -4,14 +4,17 @@ import { db } from "@/lib/db";
 import { serializeScheme, CATEGORY_META } from "@/lib/scheme";
 import { SchemePageClient } from "./scheme-page-client";
 
-export const dynamic = "force-static";
+export const dynamic = "force-dynamic";
 export const dynamicParams = true;
-export const revalidate = 3600; // ISR: rebuild each scheme page hourly
 
-/** Pre-render all seeded scheme pages at build time. */
+/** Pre-render seeded scheme pages at build time when DB is available. */
 export async function generateStaticParams() {
-  const schemes = await db.scheme.findMany({ select: { slug: true } });
-  return schemes.map((s) => ({ slug: s.slug }));
+  try {
+    const schemes = await db.scheme.findMany({ select: { slug: true } });
+    return schemes.map((s) => ({ slug: s.slug }));
+  } catch {
+    return [];
+  }
 }
 
 async function getScheme(slug: string) {

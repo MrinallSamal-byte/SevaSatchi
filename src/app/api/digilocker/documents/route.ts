@@ -1,19 +1,20 @@
 import { NextRequest, NextResponse } from "next/server";
 import { listIssuedDocuments } from "@/lib/digilocker";
 import { getAccessToken } from "@/lib/digilocker-session";
-import { rateLimit } from "@/lib/rate-limit";
+import { getClientIp, rateLimit } from "@/lib/rate-limit";
+import { readSession } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 30;
 
-/** GET /api/digilocker/documents?sessionId=xxx — list the user's issued documents. */
+/** GET /api/digilocker/documents — list the caller's own issued documents. */
 export async function GET(req: NextRequest) {
   try {
-    const sessionId = req.nextUrl.searchParams.get("sessionId")?.trim();
+    const sessionId = readSession(req);
     if (!sessionId) {
-      return NextResponse.json({ success: false, error: "sessionId required" }, { status: 400 });
+      return NextResponse.json({ success: false, error: "Unauthorized" }, { status: 401 });
     }
-    const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "anon";
+    const ip = getClientIp(req);
     if (!rateLimit(`dl-list:${ip}`, 30, 60 * 60 * 1000)) {
       return NextResponse.json({ success: false, error: "Too many requests." }, { status: 429 });
     }
