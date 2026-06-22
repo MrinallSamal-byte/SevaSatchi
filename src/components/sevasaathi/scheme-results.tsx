@@ -5,6 +5,7 @@ import { Search, X, Globe, Loader2, ShieldCheck, ExternalLink } from "lucide-rea
 import { useSeva, t, type Lang } from "@/lib/store";
 import type { SerializedScheme } from "@/lib/scheme";
 import { SchemeCard } from "@/components/sevasaathi/scheme-card";
+import { Skeleton } from "@/components/ui/skeleton";
 
 type Props = {
   schemes: SerializedScheme[];
@@ -313,9 +314,24 @@ export function SchemeResults({
           )}
         </div>
       ) : loading ? (
-        <p className="py-10 text-center text-sm text-muted-foreground">
-          {tt("Loading…", "लोड हो रहा है…")}
-        </p>
+        <div
+          className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3"
+          aria-busy="true"
+          aria-label={tt("Loading schemes…", "योजनाएँ लोड हो रही हैं…")}
+        >
+          {Array.from({ length: 6 }).map((_, i) => (
+            <div key={i} className="rounded-xl border border-border bg-card p-4">
+              <div className="flex items-center gap-2">
+                <Skeleton className="h-8 w-8 rounded-md bg-muted" />
+                <Skeleton className="h-4 w-24 bg-muted" />
+              </div>
+              <Skeleton className="mt-3 h-5 w-3/4 bg-muted" />
+              <Skeleton className="mt-2 h-4 w-full bg-muted" />
+              <Skeleton className="mt-1.5 h-4 w-5/6 bg-muted" />
+              <Skeleton className="mt-4 h-9 w-full rounded-md bg-muted" />
+            </div>
+          ))}
+        </div>
       ) : rows.length === 0 ? (
         <div className="rounded-xl border border-border bg-card p-8 text-center">
           <p className="text-sm text-foreground">

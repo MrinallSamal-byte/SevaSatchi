@@ -1,11 +1,12 @@
 "use client";
 
-import { FolderOpen, CheckCircle2, Clock, Loader2 } from "lucide-react";
+import { FolderOpen, CheckCircle2, Clock } from "lucide-react";
 import Link from "next/link";
 import { useSeva, t } from "@/lib/store";
 import type { SerializedApplication, SerializedScheme } from "@/lib/scheme";
 import { CATEGORY_META } from "@/lib/scheme";
 import { Progress } from "@/components/ui/progress";
+import { Skeleton } from "@/components/ui/skeleton";
 
 type Props = {
   applications: SerializedApplication[];
@@ -34,9 +35,19 @@ export function MyApplications({ applications, loading, schemes, onReopen }: Pro
       </div>
 
       {loading ? (
-        <div className="gov-section flex items-center gap-2 p-6 text-sm text-muted-foreground">
-          <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
-          {t("Loading saved applications…", "सहेजे गए आवेदन लोड हो रहे हैं…", lang)}
+        <div
+          className="gov-section space-y-3 p-4"
+          aria-busy="true"
+          aria-label={t("Loading saved applications…", "सहेजे गए आवेदन लोड हो रहे हैं…", lang)}
+        >
+          {Array.from({ length: 3 }).map((_, i) => (
+            <div key={i} className="flex items-center gap-3">
+              <Skeleton className="h-4 w-6 bg-muted" />
+              <Skeleton className="h-4 flex-1 bg-muted" />
+              <Skeleton className="h-4 w-16 bg-muted" />
+              <Skeleton className="h-2 w-24 bg-muted" />
+            </div>
+          ))}
         </div>
       ) : applications.length === 0 ? (
         <div className="gov-section p-8 text-center">

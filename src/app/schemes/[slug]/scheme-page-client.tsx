@@ -16,6 +16,7 @@ import {
   MapPin,
   ChevronLeft,
   Clock,
+  Info,
 } from "lucide-react";
 import Link from "next/link";
 import { useSeva, t } from "@/lib/store";
@@ -146,25 +147,34 @@ export function SchemePageClient({ scheme, meta, verifiedLabel }: Props) {
     persist(next, nextStatus, statusHistory, referenceNumber, reminderOptIn);
   };
 
-  const markSubmitted = () => {
-    const nextStatus = "submitted";
+  // Personal progress note — NOT a government submission. Reversible so a
+  // confused user who taps it can undo. Applying happens on the official portal.
+  const toggleSubmitted = () => {
+    const marking = status !== "submitted";
+    const nextStatus = marking ? "submitted" : completed.length > 0 ? "in_progress" : "not_started";
     setStatus(nextStatus);
     const entry: StatusEntry = {
-      status: "submitted",
+      status: nextStatus,
       at: new Date().toISOString(),
-      note: t("Marked submitted by applicant", "आवेदक द्वारा जमा चिह्नित", lang),
+      note: marking
+        ? t("Applicant noted they applied on the official portal", "आवेदक ने बताया कि उन्होंने आधिकारिक पोर्टल पर आवेदन किया", lang)
+        : t("Applicant removed the 'I applied' note", "आवेदक ने 'मैंने आवेदन किया' नोट हटाया", lang),
     };
     const nextHistory = [...statusHistory, entry];
     setStatusHistory(nextHistory);
-    trackEvent("submitted", { schemeId: scheme.id });
+    if (marking) trackEvent("submitted", { schemeId: scheme.id });
     persist(completed, nextStatus, nextHistory, referenceNumber, reminderOptIn);
     toast({
-      title: t("Application recorded", "आवेदन दर्ज किया गया", lang),
-      description: t(
-        "Retain any reference number from the official portal.",
-        "आधिकारिक पोर्टल की संदर्भ संख्या सुरक्षित रखें।",
-        lang
-      ),
+      title: marking
+        ? t("Saved to your tracker", "आपके ट्रैकर में सहेजा गया", lang)
+        : t("Note removed", "नोट हटाया गया", lang),
+      description: marking
+        ? t(
+            "This is your personal note — it does not submit anything to the government. Keep any reference number from the official portal.",
+            "यह आपका व्यक्तिगत नोट है — इससे सरकार को कुछ जमा नहीं होता। आधिकारिक पोर्टल की संदर्भ संख्या सुरक्षित रखें।",
+            lang
+          )
+        : undefined,
     });
   };
 
@@ -493,27 +503,53 @@ export function SchemePageClient({ scheme, meta, verifiedLabel }: Props) {
       </div>
 
       {/* Share + actions */}
-      <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t-2 border-primary pt-4">
-        <ShareButtons scheme={scheme} />
-        <div className="flex flex-wrap gap-2">
-          <a href={scheme.portalUrl} target="_blank" rel="noopener noreferrer" className="contents no-underline">
-            <button
-              type="button"
-              className="gov-btn inline-flex h-10 items-center justify-center gap-1.5 border border-primary bg-card px-4 text-sm font-semibold text-primary no-underline hover:bg-secondary"
-            >
-              <ExternalLink className="h-4 w-4" aria-hidden />
-              {t("Visit Official Portal", "आधिकारिक पोर्टल पर जाएँ", lang)}
-            </button>
-          </a>
-          <button
-            type="button"
-            onClick={markSubmitted}
-            disabled={status === "submitted" || saving}
-            className="gov-btn inline-flex h-10 items-center justify-center gap-1.5 border border-primary bg-primary px-4 text-sm font-bold text-primary-foreground no-underline hover:bg-primary/90 disabled:opacity-50"
-          >
-            <Send className="h-4 w-4" aria-hidden />
-            {status === "submitted" ? t("Recorded", "दर्ज है", lang) : t("Mark as submitted", "जमा चिह्नित करें", lang)}
-          </button>
+      <div className="mt-5 border-t-2 border-primary pt-4">
+        {/* Make the boundary explicit: applying happens on the official portal;
+            the tracker button is only a personal note. Prevents false-completion. */}
+        <p className="mb-3 flex items-start gap-2 rounded-md border border-border bg-secondary/40 px-3 py-2 text-xs text-muted-foreground">
+          <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary" aria-hidden />
+          <span>
+            {t(
+              "You apply on the official portal. The button below is only a personal note to track your own progress here — it does not send your application to the government.",
+              "आप आधिकारिक पोर्टल पर आवेदन करते हैं। नीचे का बटन केवल आपकी अपनी प्रगति यहाँ ट्रैक करने का व्यक्तिगत नोट है — इससे आपका आवेदन सरकार को नहीं भेजा जाता।",
+              lang
+            )}
+          </span>
+        </p>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <ShareButtons scheme={scheme} />
+          <div className="flex flex-wrap gap-2">
+            <a href={scheme.portalUrl} target="_blank" rel="noopener noreferrer" className="contents no-underline">
+              <button
+                type="button"
+                className="gov-btn inline-flex h-10 items-center justify-center gap-1.5 border border-primary bg-primary px-4 text-sm font-bold text-primary-foreground no-underline hover:bg-primary/90"
+              >
+                <ExternalLink className="h-4 w-4" aria-hidden />
+                {t("Apply on official portal", "आधिकारिक पोर्टल पर आवेदन करें", lang)}
+              </button>
+            </a>
+            {status === "submitted" ? (
+              <button
+                type="button"
+                onClick={toggleSubmitted}
+                disabled={saving}
+                className="gov-btn inline-flex h-10 items-center justify-center gap-1.5 border border-primary bg-card px-4 text-sm font-semibold text-primary no-underline hover:bg-secondary disabled:opacity-50"
+              >
+                <CheckCircle2 className="h-4 w-4" aria-hidden />
+                {t("Marked as applied · tap to undo", "आवेदन किया चिह्नित · हटाने के लिए टैप करें", lang)}
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={toggleSubmitted}
+                disabled={saving}
+                className="gov-btn inline-flex h-10 items-center justify-center gap-1.5 border border-border bg-card px-4 text-sm font-semibold text-foreground no-underline hover:bg-secondary disabled:opacity-50"
+              >
+                <Send className="h-4 w-4" aria-hidden />
+                {t("I've applied — note it here", "मैंने आवेदन कर दिया — यहाँ नोट करें", lang)}
+              </button>
+            )}
+          </div>
         </div>
       </div>
 

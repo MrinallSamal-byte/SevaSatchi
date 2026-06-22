@@ -3,8 +3,10 @@
 import { useEffect, useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
+import { AlertTriangle, RefreshCw } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { useSeva, t, tl } from "@/lib/store";
+import { scrollToId } from "@/lib/utils";
 import { fetchSchemes, fetchApplications } from "@/lib/api";
 import { setAnalyticsSession, trackEvent } from "@/lib/analytics-client";
 import type { SerializedScheme } from "@/lib/scheme";
@@ -49,7 +51,13 @@ export default function Home() {
     trackEvent("page_view", { page: "home" });
   }, []); // run once on mount
 
-  const { data: schemes = [], isLoading: schemesLoading } = useQuery({
+  const {
+    data: schemes = [],
+    isLoading: schemesLoading,
+    isError: schemesError,
+    isFetching: schemesFetching,
+    refetch: refetchSchemes,
+  } = useQuery({
     queryKey: ["schemes"],
     queryFn: () => fetchSchemes(),
     staleTime: 2 * 60 * 1000,
@@ -77,9 +85,7 @@ export default function Home() {
   const [browseQ, setBrowseQ] = useState("");
   const [browseLiveActive, setBrowseLiveActive] = useState(false);
 
-  const scrollTo = (id: string) => {
-    document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
-  };
+  const scrollTo = (id: string) => scrollToId(id);
 
   const onPickIntent = (f: IntentFilter) => {
     setBrowseCategory(f.category);
@@ -99,6 +105,36 @@ export default function Home() {
       <Header />
 
       <main id="main-content" className="flex-1">
+        {/* Could-not-load banner — schemes power most of the page, so a silent
+            failure would make the whole portal look empty. Give a clear retry. */}
+        {schemesError && (
+          <div role="alert" className="mx-auto w-full max-w-5xl px-4 pt-4">
+            <div className="flex flex-col gap-3 rounded-lg border border-destructive/40 bg-destructive/5 p-4 text-sm sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex items-start gap-2">
+                <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-destructive" aria-hidden />
+                <p className="text-foreground">
+                  {t(
+                    "We couldn't load the schemes right now. Please check your internet connection and try again.",
+                    "हम अभी योजनाएँ लोड नहीं कर सके। कृपया अपना इंटरनेट कनेक्शन जाँचें और पुनः प्रयास करें।",
+                    lang
+                  )}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => refetchSchemes()}
+                disabled={schemesFetching}
+                className="gov-btn inline-flex shrink-0 items-center justify-center gap-1.5 bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:bg-primary/90 disabled:opacity-60"
+              >
+                <RefreshCw className={"h-4 w-4" + (schemesFetching ? " animate-spin" : "")} aria-hidden />
+                {schemesFetching
+                  ? t("Retrying…", "पुनः प्रयास जारी…", lang)
+                  : t("Try again", "पुनः प्रयास करें", lang)}
+              </button>
+            </div>
+          </div>
+        )}
+
         {/* Friendly hero — plain language, search up top */}
         <section className="border-b border-border bg-background">
           <div className="mx-auto w-full max-w-5xl px-4 py-8 text-center sm:py-10">
@@ -248,8 +284,8 @@ export default function Home() {
 
             <div className="mt-6 grid grid-cols-1 gap-2 border-t border-primary-foreground/20 pt-4 text-[11px] text-primary-foreground/70 sm:grid-cols-3">
               <span>{t("Last reviewed", "अंतिम समीक्षा", lang)}: {today}</span>
-              <span className="hidden sm:inline">{t("Best viewed in Chrome, Edge, Firefox", "Chrome, Edge, Firefox में सर्वोत्तम", lang)}</span>
-              <span className="hidden sm:inline">{t("Resolution: 1280×720+", "रिज़ॉल्यूशन: 1280×720+", lang)}</span>
+              <span className="hidden sm:inline">{t("Works on all modern browsers and basic Android phones", "सभी आधुनिक ब्राउज़र और साधारण एंड्रॉयड फ़ोन पर काम करता है", lang)}</span>
+              <span className="hidden sm:inline">{t("Optimised for mobile and low-bandwidth networks", "मोबाइल और कम-बैंडविड्थ नेटवर्क के लिए अनुकूलित", lang)}</span>
             </div>
           </div>
         </div>

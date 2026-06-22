@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Menu, X } from "lucide-react";
 import { useSeva, t, type FontSize, type Lang } from "@/lib/store";
 import { AshokaChakra } from "@/components/ashoka-chakra";
-import { cn } from "@/lib/utils";
+import { cn, scrollToId } from "@/lib/utils";
 
 const NAV = [
   { id: "top", en: "Home", hi: "मुख्य" },
@@ -27,8 +27,7 @@ export function Header() {
 
   const go = (id: string) => {
     setNavOpen(false);
-    const el = document.getElementById(id);
-    if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+    scrollToId(id);
   };
 
   return (
@@ -109,6 +108,10 @@ export function Header() {
             >
               <option value="en">English</option>
               <option value="hi">हिन्दी</option>
+              <option value="ta">தமிழ் (beta)</option>
+              <option value="te">తెలుగు (beta)</option>
+              <option value="bn">বাংলা (beta)</option>
+              <option value="mr">मराठी (beta)</option>
             </select>
           </div>
         </div>

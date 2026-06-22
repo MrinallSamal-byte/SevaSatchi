@@ -13,6 +13,7 @@ import { useSeva, t } from "@/lib/store";
 import { fetchSearchLive, type SearchResult } from "@/lib/api";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
+import { toast } from "@/hooks/use-toast";
 
 const MIN_CHARS = 3;
 const DEBOUNCE_MS = 650;
@@ -29,6 +30,7 @@ export function HeroLiveSearch() {
   const [results, setResults] = useState<SearchResult[]>([]);
   const [open, setOpen] = useState(false);
   const [listening, setListening] = useState(false);
+  const [searchError, setSearchError] = useState(false);
   const activeRef = useRef("");
   const abortRef = useRef<AbortController | null>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
@@ -62,10 +64,12 @@ export function HeroLiveSearch() {
         const r = await fetchSearchLive(debouncedQ, 6, ac.signal);
         if (cancelled || activeRef.current !== debouncedQ) return;
         setResults(r);
+        setSearchError(false);
       } catch (e) {
         if (cancelled || ac.signal.aborted) return;
         console.error("[hero-live-search]", e);
         setResults([]);
+        setSearchError(true);
       } finally {
         if (!cancelled && activeRef.current === debouncedQ) setLoading(false);
       }
@@ -108,7 +112,15 @@ export function HeroLiveSearch() {
   const startVoice = () => {
     const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
     if (!SpeechRecognition) {
-      alert(lang === "hi" ? "इस ब्राउज़र में आवाज़ खोज उपलब्ध नहीं है।" : "Voice search is not available in this browser.");
+      toast({
+        title: t("Voice search unavailable", "आवाज़ खोज उपलब्ध नहीं", lang),
+        description: t(
+          "This browser doesn't support voice search. Please type your search instead.",
+          "यह ब्राउज़र आवाज़ खोज का समर्थन नहीं करता। कृपया टाइप करके खोजें।",
+          lang
+        ),
+        variant: "destructive",
+      });
       return;
     }
     const recognition = new SpeechRecognition();
@@ -120,7 +132,46 @@ export function HeroLiveSearch() {
       setQ(transcript);
       setListening(false);
     };
-    recognition.onerror = () => setListening(false);
+    // Tell the user *why* the mic stopped — voice is the primary input for users
+    // who can't type, so a silent failure pushes them back to the keyboard.
+    recognition.onerror = (event: any) => {
+      setListening(false);
+      const err = event?.error;
+      if (err === "aborted") return; // user stopped it — no message needed
+      let description: string;
+      if (err === "not-allowed" || err === "service-not-allowed") {
+        description = t(
+          "Microphone access is blocked. Please allow the microphone in your browser settings, then tap the mic again.",
+          "माइक्रोफ़ोन की अनुमति बंद है। कृपया ब्राउज़र सेटिंग में माइक्रोफ़ोन चालू करें, फिर माइक दोबारा दबाएँ।",
+          lang
+        );
+      } else if (err === "no-speech") {
+        description = t(
+          "I didn't hear anything. Please tap the mic and speak clearly.",
+          "मुझे कुछ सुनाई नहीं दिया। कृपया माइक दबाकर साफ़ बोलें।",
+          lang
+        );
+      } else if (err === "audio-capture") {
+        description = t(
+          "No microphone was found on this device.",
+          "इस डिवाइस पर कोई माइक्रोफ़ोन नहीं मिला।",
+          lang
+        );
+      } else if (err === "network") {
+        description = t(
+          "Voice search needs an internet connection. Please check your network and try again.",
+          "आवाज़ खोज के लिए इंटरनेट ज़रूरी है। कृपया नेटवर्क जाँचकर पुनः प्रयास करें।",
+          lang
+        );
+      } else {
+        description = t(
+          "Voice search didn't work. Please type your search instead.",
+          "आवाज़ खोज काम नहीं आई। कृपया टाइप करके खोजें।",
+          lang
+        );
+      }
+      toast({ title: t("Voice search", "आवाज़ खोज", lang), description, variant: "destructive" });
+    };
     recognition.onend = () => setListening(false);
     recognitionRef.current = recognition;
     recognition.start();
@@ -230,11 +281,17 @@ export function HeroLiveSearch() {
 
           {results.length === 0 && !loading ? (
             <p className="px-4 py-6 text-center text-sm text-muted-foreground">
-              {t(
-                "No results found. Please refine your search terms.",
-                "कोई परिणाम नहीं। कृपया खोज शब्द परिष्कृत करें।",
-                lang
-              )}
+              {searchError
+                ? t(
+                    "Couldn't reach search. Please check your internet connection and try again.",
+                    "खोज तक नहीं पहुँच सके। कृपया अपना इंटरनेट कनेक्शन जाँचें और पुनः प्रयास करें।",
+                    lang
+                  )
+                : t(
+                    "No results found. Please refine your search terms.",
+                    "कोई परिणाम नहीं। कृपया खोज शब्द परिष्कृत करें।",
+                    lang
+                  )}
             </p>
           ) : (
             <ul className="py-0">

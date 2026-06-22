@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { ShieldCheck, Download, Loader2, Link2, CheckCircle2 } from "lucide-react";
 import { useSeva, t, type Lang } from "@/lib/store";
+import { toast } from "@/hooks/use-toast";
 
 type IssuedDoc = {
   name: string;
@@ -51,9 +52,23 @@ export function DigiLockerConnect({ onImported }: { onImported?: () => void }) {
     try {
       const r = await fetch(`/api/digilocker/documents?sessionId=${encodeURIComponent(sessionId)}`);
       const d = await r.json();
-      setDocs(d.success ? d.documents : []);
+      if (d.success) {
+        setDocs(d.documents);
+      } else {
+        setDocs([]);
+        toast({
+          title: tt("Couldn't load documents", "दस्तावेज़ लोड नहीं हो सके"),
+          description: tt("Please check your connection and try again.", "कृपया कनेक्शन जाँचकर पुनः प्रयास करें।"),
+          variant: "destructive",
+        });
+      }
     } catch {
       setDocs([]);
+      toast({
+        title: tt("Couldn't load documents", "दस्तावेज़ लोड नहीं हो सके"),
+        description: tt("Please check your connection and try again.", "कृपया कनेक्शन जाँचकर पुनः प्रयास करें।"),
+        variant: "destructive",
+      });
     } finally {
       setLoadingDocs(false);
     }
@@ -71,7 +86,25 @@ export function DigiLockerConnect({ onImported }: { onImported?: () => void }) {
       if (d.success) {
         setImported((s) => new Set(s).add(doc.uri));
         onImported?.();
+        toast({
+          title: tt("Document added", "दस्तावेज़ जोड़ा गया"),
+          description: tt("Saved securely to your Document Vault.", "आपके दस्तावेज़ वॉल्ट में सुरक्षित रूप से सहेजा गया।"),
+        });
+      } else {
+        toast({
+          title: tt("Import failed", "आयात विफल"),
+          description:
+            d.error ||
+            tt("We couldn't import this document. Please try again.", "हम यह दस्तावेज़ आयात नहीं कर सके। कृपया पुनः प्रयास करें।"),
+          variant: "destructive",
+        });
       }
+    } catch {
+      toast({
+        title: tt("Import failed", "आयात विफल"),
+        description: tt("Check your connection and try again.", "कनेक्शन जाँचकर पुनः प्रयास करें।"),
+        variant: "destructive",
+      });
     } finally {
       setImporting(null);
     }
