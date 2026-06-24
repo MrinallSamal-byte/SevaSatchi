@@ -108,10 +108,8 @@ export function Header() {
             >
               <option value="en">English</option>
               <option value="hi">हिन्दी</option>
-              <option value="ta">தமிழ் (beta)</option>
-              <option value="te">తెలుగు (beta)</option>
-              <option value="bn">বাংলা (beta)</option>
-              <option value="mr">मराठी (beta)</option>
+              {/* ponytail: ta/te/bn/mr removed — only en/hi have translated content
+                  and fonts today. Re-add options when those catalogs exist. */}
             </select>
           </div>
         </div>

@@ -2,9 +2,11 @@ import type { NextConfig } from "next";
 
 // Content-Security-Policy: allow self + inline (Next needs unsafe-inline for
 // styles/hydration in dev) + blob: for TTS audio + data: for images.
+const allowEval = process.env.NODE_ENV !== "production" ? " 'unsafe-eval'" : "";
 const csp = [
   "default-src 'self'",
-  "script-src 'self' 'unsafe-inline' 'unsafe-eval'",
+  // unsafe-eval is only needed by the dev React-refresh runtime; dropped in prod.
+  `script-src 'self' 'unsafe-inline'${allowEval}`,
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: https:",
   "font-src 'self' data:",

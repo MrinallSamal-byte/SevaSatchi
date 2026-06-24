@@ -116,7 +116,7 @@ export async function saveApplication(input: {
 export async function askAssistant(input: {
   messages: { role: "user" | "assistant"; content: string }[];
   lang: "en" | "hi";
-  scheme?: SerializedScheme;
+  schemeId?: string;
   liveSearch?: boolean;
 }): Promise<string> {
   const data = await jfetch<AssistantResponse>(`/api/assistant`, {

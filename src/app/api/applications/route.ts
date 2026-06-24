@@ -6,9 +6,9 @@ import { getClientIp, rateLimitDurable } from "@/lib/rate-limit";
 
 export const dynamic = "force-dynamic";
 
-// Only the four fields serializeApplication actually reads — avoids dragging
-// every Scheme column (eligibility/documents/steps JSON) across the wire.
-const SCHEME_SUMMARY = { select: { slug: true, title: true, icon: true, category: true } } as const;
+// Only the fields serializeApplication reads — avoids dragging every Scheme
+// column across the wire. (steps is parsed only for its length → progress total.)
+const SCHEME_SUMMARY = { select: { slug: true, title: true, icon: true, category: true, steps: true } } as const;
 
 /** GET /api/applications — list the caller's own saved applications (cookie-scoped). */
 export async function GET(req: NextRequest) {
@@ -73,7 +73,18 @@ export async function POST(req: NextRequest) {
     const applicantName = body.applicantName ? String(body.applicantName) : null;
     const referenceNumber = body.referenceNumber ? String(body.referenceNumber) : undefined;
     const reminderOptIn = typeof body.reminderOptIn === "boolean" ? body.reminderOptIn : undefined;
-    const statusHistory = Array.isArray(body.statusHistory) ? body.statusHistory : undefined;
+    // Validate statusHistory: cap the count and coerce each entry to a known
+    // shape so a client can't bloat the row or smuggle unescaped markup.
+    const statusHistory = Array.isArray(body.statusHistory)
+      ? body.statusHistory
+          .slice(0, 50)
+          .filter((e: unknown) => !!e && typeof e === "object")
+          .map((e: Record<string, unknown>) => ({
+            status: String(e.status ?? "").slice(0, 64),
+            at: String(e.at ?? "").slice(0, 40),
+            ...(e.note ? { note: String(e.note).slice(0, 500) } : {}),
+          }))
+      : undefined;
 
     const updateData: Record<string, unknown> = {
       currentStep,

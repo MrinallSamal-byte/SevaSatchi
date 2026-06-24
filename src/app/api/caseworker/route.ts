@@ -59,7 +59,7 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ success: false, error: "Unauthorized" }, { status: 401 });
     }
     const apps = await db.application.findMany({
-      include: { scheme: { select: { slug: true, title: true, icon: true, category: true } } },
+      include: { scheme: { select: { slug: true, title: true, icon: true, category: true, steps: true } } },
       orderBy: { updatedAt: "desc" },
       take: 500,
     });

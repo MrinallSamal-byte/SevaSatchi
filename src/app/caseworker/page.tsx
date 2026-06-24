@@ -18,11 +18,6 @@ export default function CaseworkerPage() {
   const [error, setError] = useState<string | null>(null);
   const [q, setQ] = useState("");
 
-  // Try the existing role cookie on mount — if still valid, skip the login form.
-  useEffect(() => {
-    void load();
-  }, []);
-
   /** Fetch applications using the httpOnly role cookie. Returns false if unauthed. */
   const load = async (): Promise<boolean> => {
     setLoading(true);
@@ -44,6 +39,12 @@ export default function CaseworkerPage() {
       setLoading(false);
     }
   };
+
+  // Try the existing role cookie on mount — if still valid, skip the login form.
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- run once on mount
+  useEffect(() => {
+    void load();
+  }, []);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -220,8 +221,8 @@ export default function CaseworkerPage() {
                     </td>
                     <td>
                       <div className="flex items-center gap-2">
-                        <Progress value={app.completedSteps.length * 20} className="h-1.5 w-16" />
-                        <span className="text-[11px] text-muted-foreground">{app.completedSteps.length}/5</span>
+                        <Progress value={app.schemeStepsTotal ? (app.completedSteps.length / app.schemeStepsTotal) * 100 : 0} className="h-1.5 w-16" />
+                        <span className="text-[11px] text-muted-foreground">{app.completedSteps.length}/{app.schemeStepsTotal || "—"}</span>
                       </div>
                     </td>
                     <td className="text-sm font-semibold">{app.status.replace(/_/g, " ")}</td>

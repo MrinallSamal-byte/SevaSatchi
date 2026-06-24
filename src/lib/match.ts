@@ -50,8 +50,11 @@ function hayOf(s: SerializedScheme): string {
     s.audience,
     s.eligibility.join(" "),
     s.title,
+    s.titleHi ?? "",
     s.description,
+    s.descriptionHi ?? "",
     s.benefit,
+    s.benefitHi ?? "",
   ]
     .join(" ")
     .toLowerCase();

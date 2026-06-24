@@ -3,6 +3,8 @@ import { db } from "@/lib/db";
 import { getClientIp, rateLimitDurable } from "@/lib/rate-limit";
 import { sendSms, smsIsDevMode } from "@/lib/sms";
 import { audit } from "@/lib/audit";
+import { sha256Hex } from "@/lib/crypto";
+import { randomInt } from "node:crypto";
 
 export const dynamic = "force-dynamic";
 
@@ -39,14 +41,16 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const code = String(Math.floor(100000 + Math.random() * 900000));
-    const codeHash = await sha256(code);
+    // CSPRNG, not Math.random() — this code is the sole gate to an authenticated session.
+    const code = String(randomInt(100000, 1000000));
+    const codeHash = sha256Hex(code);
     const expiresAt = new Date(Date.now() + 10 * 60 * 1000); // 10 min
 
-    // Store only the hash as the source of truth. `code` is retained solely for
-    // console/dev on-screen display; in production it is not surfaced.
+    // Store only the hash. The raw code is never persisted; the dev banner reads
+    // it from this route's response (devCode), not the DB.
+    // ponytail: Otp.code is now always "" and dead — drop the column in the next prisma migration.
     await db.otp.create({
-      data: { phone, code: smsIsDevMode() ? code : "", codeHash, expiresAt },
+      data: { phone, code: "", codeHash, expiresAt },
     });
 
     const message = `Your SevaSaathi verification code is ${code}. Valid for 10 minutes. Never share this code.`;
@@ -69,9 +73,4 @@ export async function POST(req: NextRequest) {
     console.error("[/api/otp/request] error", err);
     return NextResponse.json({ success: false, error: "OTP request failed" }, { status: 500 });
   }
-}
-
-async function sha256(s: string): Promise<string> {
-  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s));
-  return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, "0")).join("");
 }

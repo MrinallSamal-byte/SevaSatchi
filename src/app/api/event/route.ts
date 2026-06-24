@@ -24,13 +24,15 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ success: false, error: "name required" }, { status: 400 });
     }
     const rawProps = (body.props ?? {}) as Record<string, unknown>;
-    // Strip potential PII.
+    // Strip potential PII, and store ONLY primitives — nested objects/arrays
+    // from a malicious client could bloat the row unbounded. Cap the key count.
     const safe: Record<string, unknown> = {};
+    let kept = 0;
     for (const [k, v] of Object.entries(rawProps)) {
+      if (kept >= 20) break;
       if (/email|phone|aadhaar|name|address|otp|password|token/i.test(k)) continue;
-      // Truncate long string values.
-      if (typeof v === "string" && v.length > 200) safe[k] = v.slice(0, 200);
-      else safe[k] = v;
+      if (typeof v === "string") { safe[k] = v.slice(0, 200); kept++; }
+      else if (typeof v === "number" || typeof v === "boolean") { safe[k] = v; kept++; }
     }
 
     await db.event.create({
@@ -53,18 +55,19 @@ export async function GET(req: NextRequest) {
   try {
     const days = Math.min(90, Math.max(1, Number(req.nextUrl.searchParams.get("days")) || 7));
     const since = new Date(Date.now() - days * 86400000);
-    const events = await db.event.findMany({
+    // Aggregate in the DB instead of scanning every row into memory.
+    const grouped = await db.event.groupBy({
+      by: ["name"],
       where: { createdAt: { gte: since } },
-      select: { name: true, createdAt: true },
+      _count: { name: true },
     });
     const counts: Record<string, number> = {};
-    for (const e of events) counts[e.name] = (counts[e.name] ?? 0) + 1;
-    return NextResponse.json({
-      success: true,
-      days,
-      total: events.length,
-      counts,
-    });
+    let total = 0;
+    for (const g of grouped) {
+      counts[g.name] = g._count.name;
+      total += g._count.name;
+    }
+    return NextResponse.json({ success: true, days, total, counts });
   } catch (err) {
     console.error("[/api/event GET] error", err);
     return NextResponse.json({ success: false, error: "failed" }, { status: 500 });

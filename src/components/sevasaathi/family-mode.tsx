@@ -30,16 +30,18 @@ export function FamilyMode({ schemes }: { schemes: SerializedScheme[] }) {
   const { lang } = useSeva();
   const tt = (en: string, hi: string) => t(en, hi, lang as Lang);
   const [open, setOpen] = useState(false);
-  const [members, setMembers] = useState<Member[]>([]);
+  // Persisted in the Zustand store so a household survives a page reload.
+  const members = useSeva((s) => s.familyMembers);
+  const setMembers = useSeva((s) => s.setFamilyMembers);
   const [draft, setDraft] = useState<Member>({
     id: "", name: "", role: "student", age: "18-45", education: "class12", category: "General", incomeLakh: 2.5,
   });
 
   const addMember = () => {
-    setMembers((m) => [...m, { ...draft, id: Math.random().toString(36).slice(2) }]);
+    setMembers([...members, { ...draft, id: Math.random().toString(36).slice(2) }]);
     setDraft({ ...draft, name: "" });
   };
-  const removeMember = (id: string) => setMembers((m) => m.filter((x) => x.id !== id));
+  const removeMember = (id: string) => setMembers(members.filter((x) => x.id !== id));
 
   if (schemes.length === 0) return null;
 

@@ -77,3 +77,8 @@ export function decryptString(value: string): string {
 export function isEncrypted(value: string): boolean {
   return value.startsWith(PREFIX);
 }
+
+/** SHA-256 hex digest of a UTF-8 string. Shared by the OTP request/verify routes. */
+export function sha256Hex(input: string): string {
+  return crypto.createHash("sha256").update(input, "utf8").digest("hex");
+}

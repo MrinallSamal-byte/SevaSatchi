@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
-import { rateLimit } from "@/lib/rate-limit";
+import { getClientIp, rateLimitDurable } from "@/lib/rate-limit";
+import { readSession } from "@/lib/session";
 import { decryptString } from "@/lib/crypto";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -41,8 +42,8 @@ export const maxDuration = 60;
  */
 export async function POST(req: NextRequest) {
   try {
-    const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "anon";
-    if (!rateLimit(`vlm:${ip}`, 15, 60 * 60 * 1000)) {
+    const ip = getClientIp(req);
+    if (!(await rateLimitDurable(`vlm:${ip}`, 15, 60 * 60 * 1000))) {
       return NextResponse.json(
         { success: false, error: "Too many verification requests. Please wait." },
         { status: 429 }
@@ -50,9 +51,11 @@ export async function POST(req: NextRequest) {
     }
     const body = await req.json();
     const id = String(body.id ?? "").trim();
-    const sessionId = String(body.sessionId ?? "").trim();
+    // Owner derived from the signed cookie — NEVER a client-supplied sessionId.
+    // (Sibling document routes already do this; this route was the last BOLA hole.)
+    const sessionId = readSession(req);
     if (!id || !sessionId) {
-      return NextResponse.json({ success: false, error: "id and sessionId required" }, { status: 400 });
+      return NextResponse.json({ success: false, error: "Unauthorized" }, { status: 401 });
     }
 
     const doc = await db.document.findFirst({ where: { id, sessionId }, include: { scheme: true } });
@@ -105,8 +108,9 @@ Respond in 2-3 short sentences. Do NOT extract or state any personal numbers vis
         ? "insufficient"
         : "unchecked";
 
-    await db.document.update({
-      where: { id },
+    // Scope the write to the owner too, so the update can never touch another session's row.
+    await db.document.updateMany({
+      where: { id, sessionId },
       data: { verifyStatus, verifyNote: note.slice(0, 600), verifiedAt: new Date() },
     });
 

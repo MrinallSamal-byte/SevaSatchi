@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import type { SerializedScheme } from "@/lib/scheme";
 import { serializeScheme } from "@/lib/scheme";
-import { rateLimit, rateLimitDurable } from "@/lib/rate-limit";
+import { rateLimitDurable } from "@/lib/rate-limit";
 import { searchSchemeIds } from "@/lib/fts";
 
 export const dynamic = "force-dynamic";
@@ -160,7 +160,15 @@ export async function POST(req: NextRequest) {
     // RAG: retrieve up to 3 relevant schemes from our verified DB, plus the
     // scheme the user is currently viewing (if any) is always included.
     const retrieved = await retrieveRelevantSchemes(lastUser.content, 3);
-    const explicitScheme: SerializedScheme | undefined = body.scheme;
+    // SECURITY: never trust a client-supplied scheme object in the model context
+    // (RAG poisoning / prompt injection). Accept an id and load the trusted row.
+    const explicitSchemeId = body.schemeId ? String(body.schemeId) : "";
+    const explicitRow = explicitSchemeId
+      ? await db.scheme.findUnique({ where: { id: explicitSchemeId } })
+      : null;
+    const explicitScheme: SerializedScheme | undefined = explicitRow
+      ? serializeScheme(explicitRow)
+      : undefined;
     const contextSchemes: SerializedScheme[] = [];
     if (explicitScheme) contextSchemes.push(explicitScheme);
     for (const r of retrieved) {

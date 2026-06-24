@@ -67,7 +67,7 @@ export function AssistantWidget({ open, onOpenChange, contextScheme, initialQuer
       const reply = await askAssistant({
         messages: next,
         lang: lang === "hi" ? "hi" : "en",
-        scheme: contextScheme ?? undefined,
+        schemeId: contextScheme?.id,
         liveSearch,
       });
       setMessages((m) => [...m, { role: "assistant", content: reply }]);
@@ -87,11 +87,19 @@ export function AssistantWidget({ open, onOpenChange, contextScheme, initialQuer
     }
   };
 
+  // The initialQuery effect must call the LATEST send() — capturing it directly
+  // would send with a stale message list. Keep a ref pointed at the current one
+  // (updated in an effect, never during render).
+  const sendRef = useRef(send);
+  useEffect(() => {
+    sendRef.current = send;
+  });
+
   useEffect(() => {
     if (open && initialQuery && initialQuery.trim()) {
       const q = initialQuery.trim();
       onClearInitialQuery?.();
-      send(q);
+      sendRef.current(q);
     }
   }, [open, initialQuery, onClearInitialQuery]);
 
@@ -143,7 +151,9 @@ export function AssistantWidget({ open, onOpenChange, contextScheme, initialQuer
         <div
           className="gov-section fixed bottom-20 right-3 z-50 flex h-[70vh] max-h-[560px] w-[94vw] max-w-sm flex-col overflow-hidden rounded-none shadow-2xl animate-gov-fade sm:right-5"
           role="dialog"
+          aria-modal="true"
           aria-label={t("Help Desk", "सहायता डेस्क", lang)}
+          onKeyDown={(e) => { if (e.key === "Escape") onOpenChange(false); }}
         >
           {/* Header */}
           <div className="gov-masthead flex items-center gap-3 px-4 py-3">

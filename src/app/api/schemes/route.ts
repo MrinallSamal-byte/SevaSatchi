@@ -58,6 +58,7 @@ export async function GET(req: NextRequest) {
     let schemes = await db.scheme.findMany({
       where,
       orderBy: [{ featured: "desc" }, { title: "asc" }],
+      take: 500, // bound the fallback scan; the FTS path above handles real text search
     });
 
     // Light, in-memory filtering for free-text fields (kept simple for low-end DB).

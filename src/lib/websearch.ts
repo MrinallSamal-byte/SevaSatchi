@@ -1,4 +1,4 @@
-// Shared live web-search helper (z-ai web_search). Server-only.
+// Shared live web-search helper (DuckDuckGo HTML, no API key). Server-only.
 // Used by /api/search and the real-time scan pipeline so curation + the
 // official-source-first ordering live in one place.
 
@@ -85,7 +85,8 @@ export async function webSearch(query: string, num = 8): Promise<WebResult[]> {
         try {
           host = new URL(targetUrl).hostname;
         } catch {}
-        
+        if (!host) continue; // skip results whose decoded target URL won't parse
+
         results.push({
           title,
           url: targetUrl,

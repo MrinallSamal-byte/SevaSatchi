@@ -44,6 +44,7 @@ export type SerializedApplication = {
   schemeTitle: string;
   schemeIcon: string;
   schemeCategory: string;
+  schemeStepsTotal: number;
   currentStep: number;
   completedSteps: number[];
   status: string;
@@ -92,7 +93,7 @@ export function serializeScheme(s: Scheme): SerializedScheme {
 }
 
 /** Only the scheme fields serializeApplication needs (lets callers use a narrow select). */
-export type SchemeSummary = Pick<Scheme, "slug" | "title" | "icon" | "category">;
+export type SchemeSummary = Pick<Scheme, "slug" | "title" | "icon" | "category" | "steps">;
 
 export function serializeApplication(a: Application & { scheme?: SchemeSummary | null }): SerializedApplication {
   return {
@@ -103,6 +104,7 @@ export function serializeApplication(a: Application & { scheme?: SchemeSummary |
     schemeTitle: a.scheme?.title ?? "Scheme",
     schemeIcon: a.scheme?.icon ?? "📋",
     schemeCategory: a.scheme?.category ?? "",
+    schemeStepsTotal: safeParse<SchemeStep[]>(a.scheme?.steps, []).length,
     currentStep: a.currentStep,
     completedSteps: safeParse<number[]>(a.completedSteps, []),
     status: a.status,

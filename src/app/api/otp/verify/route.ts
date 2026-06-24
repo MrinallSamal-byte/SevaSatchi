@@ -3,6 +3,7 @@ import { db } from "@/lib/db";
 import { getClientIp, rateLimitDurable } from "@/lib/rate-limit";
 import { signToken } from "@/lib/auth";
 import { audit } from "@/lib/audit";
+import { sha256Hex } from "@/lib/crypto";
 
 export const dynamic = "force-dynamic";
 
@@ -46,8 +47,8 @@ export async function POST(req: NextRequest) {
         { status: 400 }
       );
     }
-    // Compare against the stored hash (the raw code is not trusted/stored in prod).
-    const codeHash = await sha256(code);
+    // Compare against the stored hash (the raw code is never stored).
+    const codeHash = sha256Hex(code);
     if (codeHash !== otp.codeHash) {
       await audit("otp_verify_fail", { ip });
       return NextResponse.json({ success: false, error: "Incorrect code." }, { status: 400 });
@@ -78,9 +79,4 @@ export async function POST(req: NextRequest) {
     console.error("[/api/otp/verify] error", err);
     return NextResponse.json({ success: false, error: "Verification failed" }, { status: 500 });
   }
-}
-
-async function sha256(s: string): Promise<string> {
-  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s));
-  return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, "0")).join("");
 }

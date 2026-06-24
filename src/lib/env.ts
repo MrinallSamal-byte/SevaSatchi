@@ -13,7 +13,6 @@ export const env = {
   authSecret: process.env.AUTH_SECRET ?? "dev-secret-change-in-prod",
   smsProvider: (process.env.SMS_PROVIDER ?? "console").toLowerCase(),
   caseworkerPasscode: process.env.CASEWORKER_PASSCODE ?? "seva2026",
-  redisUrl: process.env.REDIS_URL,
   encryptionKey: process.env.APP_ENCRYPTION_KEY,
 };
 

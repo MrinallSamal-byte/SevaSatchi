@@ -34,7 +34,7 @@ export async function GET(req: NextRequest) {
       try {
         // Inside the try so a DB/serialization failure emits a friendly SSE
         // error event instead of escaping as a raw uncaught 500.
-        const rows = await db.scheme.findMany();
+        const rows = await db.scheme.findMany({ take: 500 }); // bound the catalog scan
         const schemes = rows.map(serializeScheme);
         void audit("scan", { ip, detail: { qlen: q.length } });
         for await (const event of runScan(q, schemes)) {

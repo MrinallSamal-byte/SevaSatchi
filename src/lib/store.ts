@@ -6,6 +6,18 @@ import { persist } from "zustand/middleware";
 export type Lang = "en" | "hi" | "ta" | "te" | "bn" | "mr";
 export type FontSize = "normal" | "large" | "xlarge";
 
+/** A household member captured in Family Mode (mirrors MatchProfile + id/name). */
+export type StoredFamilyMember = {
+  id: string;
+  name: string;
+  role: string;
+  age: string;
+  education: string;
+  category: string;
+  incomeLakh: number;
+  state?: string;
+};
+
 type SevaState = {
   lang: Lang;
   fontSize: FontSize;
@@ -21,7 +33,8 @@ type SevaState = {
   toggleHighContrast: () => void;
   toggleSaved: (slug: string) => void;
   isSaved: (slug: string) => boolean;
-  ensureSession: () => string;
+  familyMembers: StoredFamilyMember[];
+  setFamilyMembers: (members: StoredFamilyMember[]) => void;
   wizardStep: number;
   wizardProfile: { role: string; age: string; education: string; category: string; incomeLakh: number };
   wizardShowResults: boolean;
@@ -31,26 +44,16 @@ type SevaState = {
   resetWizard: () => void;
 };
 
-function genSession(): string {
-  // Lightweight anonymous session id (stored locally). No PII.
-  return (
-    "ss_" +
-    Date.now().toString(36) +
-    "_" +
-    Math.random().toString(36).slice(2, 10)
-  );
-}
-
 export const useSeva = create<SevaState>()(
   persist(
     (set, get) => ({
       lang: "en",
       fontSize: "normal",
       highContrast: false,
-      // Start empty on both server and client to avoid hydration mismatch
-      // from Date.now()/Math.random(). Generated on the client in ensureSession().
+      // Hydrated from the server session cookie via /api/session (see page.tsx).
       sessionId: "",
       saved: [],
+      familyMembers: [],
       wizardStep: 0,
       wizardProfile: { role: "", age: "", education: "", category: "", incomeLakh: 2.5 },
       wizardShowResults: false,
@@ -72,10 +75,7 @@ export const useSeva = create<SevaState>()(
         }),
       setHighContrast: (v) => set({ highContrast: v }),
       toggleHighContrast: () => set((s) => ({ highContrast: !s.highContrast })),
-      ensureSession: () => {
-        const s = get().sessionId;
-        return s || genSession();
-      },
+      setFamilyMembers: (members) => set({ familyMembers: members }),
       setWizardStep: (step) => set({ wizardStep: step }),
       setWizardProfile: (profile) => set({ wizardProfile: profile }),
       setWizardShowResults: (v) => set({ wizardShowResults: v }),
