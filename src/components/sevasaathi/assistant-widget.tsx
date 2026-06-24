@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { MessageCircle, X, Send, Loader2, Globe, Mic, MicOff } from "lucide-react";
-import { useSeva, t, type Lang } from "@/lib/store";
+import { useSeva, t } from "@/lib/store";
 import type { SerializedScheme } from "@/lib/scheme";
 import { askAssistant } from "@/lib/api";
 import { cn } from "@/lib/utils";

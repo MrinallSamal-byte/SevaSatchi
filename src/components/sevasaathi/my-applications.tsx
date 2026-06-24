@@ -15,7 +15,7 @@ type Props = {
   onReopen: (scheme: SerializedScheme) => void;
 };
 
-export function MyApplications({ applications, loading, schemes, onReopen }: Props) {
+export function MyApplications({ applications, loading, schemes }: Props) {
   const { lang } = useSeva();
   const schemeById = (id: string) => schemes.find((s) => s.id === id);
 

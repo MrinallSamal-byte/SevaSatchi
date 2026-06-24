@@ -12,8 +12,6 @@ import {
   Flag,
   Bell,
   CalendarClock,
-  Building2,
-  MapPin,
   ChevronLeft,
   Clock,
   Info,
@@ -67,7 +65,7 @@ export function SchemePageClient({ scheme, meta, verifiedLabel }: Props) {
   const [referenceNumber, setReferenceNumber] = useState("");
   const [reminderOptIn, setReminderOptIn] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [loaded, setLoaded] = useState(false);
+  const [, setLoaded] = useState(false);
 
   // Load any saved application for this scheme + session.
   useEffect(() => {
@@ -531,6 +529,27 @@ export function SchemePageClient({ scheme, meta, verifiedLabel }: Props) {
               >
                 <ExternalLink className="h-4 w-4" aria-hidden />
                 {t("Apply on official portal", "आधिकारिक पोर्टल पर आवेदन करें", lang)}
+              </button>
+            </a>
+            {/* Always-real Govt. of India fallback — if a portal link ever moves
+                or 404s, myScheme still finds the scheme. */}
+            <a
+              href={`https://www.myscheme.gov.in/search?q=${encodeURIComponent(scheme.title)}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="contents no-underline"
+              title={t(
+                "Official Government of India scheme finder — a reliable backup if the portal link changes.",
+                "भारत सरकार का आधिकारिक योजना खोज — पोर्टल लिंक बदलने पर एक भरोसेमंद विकल्प।",
+                lang
+              )}
+            >
+              <button
+                type="button"
+                className="gov-btn inline-flex h-10 items-center justify-center gap-1.5 border border-border bg-card px-4 text-sm font-semibold text-foreground no-underline hover:bg-secondary"
+              >
+                <ExternalLink className="h-4 w-4" aria-hidden />
+                {t("Also on myScheme", "myScheme पर भी", lang)}
               </button>
             </a>
             {status === "submitted" ? (

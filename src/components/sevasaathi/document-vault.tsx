@@ -14,7 +14,6 @@ import {
 import { useSeva, t } from "@/lib/store";
 import { toast } from "@/hooks/use-toast";
 import { DigiLockerConnect } from "@/components/sevasaathi/digilocker-connect";
-import { cn } from "@/lib/utils";
 
 type Doc = {
   id: string;
@@ -61,6 +60,7 @@ export function DocumentVault() {
     }
   };
 
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- reload only when the session changes
   useEffect(() => {
     load();
   }, [sessionId]);

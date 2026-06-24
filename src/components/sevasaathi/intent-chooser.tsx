@@ -15,9 +15,7 @@ import { useSeva, t, type Lang } from "@/lib/store";
 export type IntentFilter = { category: string; q: string };
 
 type Props = {
-  /** Apply a browse filter and scroll to the results. */
   onPick: (f: IntentFilter) => void;
-  /** Start the 5-question guided assessment. */
   onStartWizard: () => void;
 };
 
@@ -25,22 +23,18 @@ const TILES: {
   id: string;
   en: string;
   hi: string;
+  mark: string;
   icon: React.ReactNode;
   filter: IntentFilter;
 }[] = [
-  { id: "study", en: "Study & Scholarships", hi: "पढ़ाई व छात्रवृत्ति", icon: <GraduationCap className="h-7 w-7" />, filter: { category: "scholarship", q: "" } },
-  { id: "work", en: "Job & Skilling", hi: "नौकरी व कौशल", icon: <Briefcase className="h-7 w-7" />, filter: { category: "job", q: "" } },
-  { id: "health", en: "Health & Insurance", hi: "स्वास्थ्य व बीमा", icon: <HeartPulse className="h-7 w-7" />, filter: { category: "welfare", q: "ayushman health" } },
-  { id: "housing", en: "Housing", hi: "आवास", icon: <Home className="h-7 w-7" />, filter: { category: "welfare", q: "awas housing" } },
-  { id: "pension", en: "Pension & Seniors", hi: "पेंशन व वरिष्ठ", icon: <HandCoins className="h-7 w-7" />, filter: { category: "welfare", q: "pension old age" } },
-  { id: "women", en: "Women & Girls", hi: "महिला व बालिका", icon: <HandHeart className="h-7 w-7" />, filter: { category: "all", q: "women girl beti pragati" } },
+  { id: "study",   en: "Study & Scholarships", hi: "पढ़ाई व छात्रवृत्ति", mark: "EDU", icon: <GraduationCap className="h-6 w-6" />, filter: { category: "scholarship", q: "" } },
+  { id: "work",    en: "Job & Skilling",        hi: "नौकरी व कौशल",        mark: "JOB", icon: <Briefcase       className="h-6 w-6" />, filter: { category: "job", q: "" } },
+  { id: "health",  en: "Health & Insurance",    hi: "स्वास्थ्य व बीमा",    mark: "MED", icon: <HeartPulse      className="h-6 w-6" />, filter: { category: "welfare", q: "ayushman health" } },
+  { id: "housing", en: "Housing",               hi: "आवास",               mark: "HSG", icon: <Home            className="h-6 w-6" />, filter: { category: "welfare", q: "awas housing" } },
+  { id: "pension", en: "Pension & Seniors",     hi: "पेंशन व वरिष्ठ",     mark: "PEN", icon: <HandCoins       className="h-6 w-6" />, filter: { category: "welfare", q: "pension old age" } },
+  { id: "women",   en: "Women & Girls",         hi: "महिला व बालिका",      mark: "W&G", icon: <HandHeart       className="h-6 w-6" />, filter: { category: "all",     q: "women girl beti" } },
 ];
 
-/**
- * The friendly front door: one plain question and large icon choices, so a
- * low-literacy user can self-route in one tap. A prominent "answer 5 questions"
- * CTA leads to the guided eligibility assessment.
- */
 export function IntentChooser({ onPick, onStartWizard }: Props) {
   const { lang } = useSeva();
   const tt = (en: string, hi: string) => t(en, hi, lang as Lang);
@@ -63,21 +57,28 @@ export function IntentChooser({ onPick, onStartWizard }: Props) {
             key={tile.id}
             type="button"
             onClick={() => onPick(tile.filter)}
-            className="flex min-h-[112px] flex-col items-center justify-center gap-2 rounded-xl border border-border bg-card p-4 text-center transition-colors hover:border-primary hover:bg-primary/5"
+            className="gov-section group flex min-h-[100px] items-center gap-3 p-4 text-left transition-colors hover:border-primary hover:bg-primary/5"
           >
-            <span className="text-primary" aria-hidden>
-              {tile.icon}
+            {/* Letter-mark badge */}
+            <span className="gov-mark shrink-0">{tile.mark}</span>
+            <span className="flex flex-col gap-1">
+              <span className="text-sm font-semibold text-foreground group-hover:text-primary">
+                {tt(tile.en, tile.hi)}
+              </span>
+              <span className="hidden text-muted-foreground sm:block" aria-hidden>
+                {tile.icon}
+              </span>
             </span>
-            <span className="text-sm font-semibold text-foreground">{tt(tile.en, tile.hi)}</span>
           </button>
         ))}
       </div>
 
+      {/* Primary CTA — solid navy, no rounding */}
       <div className="mt-6 flex justify-center">
         <button
           type="button"
           onClick={onStartWizard}
-          className="inline-flex min-h-[52px] items-center gap-2 rounded-xl bg-primary px-6 text-base font-bold text-primary-foreground hover:bg-primary/90"
+          className="gov-btn inline-flex min-h-[52px] items-center gap-2 bg-primary px-6 text-base font-bold text-primary-foreground hover:bg-primary/90"
         >
           <ListChecks className="h-5 w-5" aria-hidden />
           {tt("Find my schemes — answer 5 questions", "मेरी योजनाएँ खोजें — 5 प्रश्न")}

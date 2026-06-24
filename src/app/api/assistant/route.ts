@@ -180,7 +180,7 @@ export async function POST(req: NextRequest) {
     if (liveSearch) {
       try {
         const { webSearch } = await import("@/lib/websearch");
-        const results = await webSearch(lastUser.content, 4);
+        const results = await webSearch(lastUser.content, 6);
         if (results && results.length > 0) {
           const items = results.map((r, i) => {
             return `### WEB RESULT ${i + 1}: ${r.title}

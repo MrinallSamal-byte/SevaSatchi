@@ -41,7 +41,6 @@ export default function CaseworkerPage() {
   };
 
   // Try the existing role cookie on mount — if still valid, skip the login form.
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- run once on mount
   useEffect(() => {
     void load();
   }, []);

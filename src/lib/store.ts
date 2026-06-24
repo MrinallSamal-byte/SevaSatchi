@@ -36,10 +36,10 @@ type SevaState = {
   familyMembers: StoredFamilyMember[];
   setFamilyMembers: (members: StoredFamilyMember[]) => void;
   wizardStep: number;
-  wizardProfile: { role: string; age: string; education: string; category: string; incomeLakh: number };
+  wizardProfile: { role: string; age: string; education: string; educationOther?: string; category: string; incomeLakh: number };
   wizardShowResults: boolean;
   setWizardStep: (step: number) => void;
-  setWizardProfile: (profile: { role: string; age: string; education: string; category: string; incomeLakh: number }) => void;
+  setWizardProfile: (profile: { role: string; age: string; education: string; educationOther?: string; category: string; incomeLakh: number }) => void;
   setWizardShowResults: (v: boolean) => void;
   resetWizard: () => void;
 };

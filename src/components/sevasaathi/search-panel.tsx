@@ -12,7 +12,6 @@ import {
 import { useSeva, t } from "@/lib/store";
 import { fetchSearchLive, type SearchResult } from "@/lib/api";
 import { Input } from "@/components/ui/input";
-import { cn } from "@/lib/utils";
 
 const MIN_CHARS = 3;
 const DEBOUNCE_MS = 650;

@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Menu, X } from "lucide-react";
-import { useSeva, t, type FontSize, type Lang } from "@/lib/store";
+import { useSeva, t, type Lang } from "@/lib/store";
 import { AshokaChakra } from "@/components/ashoka-chakra";
 import { cn, scrollToId } from "@/lib/utils";
 
