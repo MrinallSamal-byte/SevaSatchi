@@ -78,7 +78,7 @@ Examine the image and answer:
 Respond in 2-3 short sentences. Do NOT extract or state any personal numbers visible in the document. If you cannot read it, say so.`;
 
     const { getAiClient } = await import("@/lib/ai");
-    const ai = getAiClient();
+    const ai = getAiClient("vision");
 
     if (!ai.client) {
       throw new Error("No AI client configured");

@@ -70,52 +70,50 @@ async function fetchChatCompletion(
   }
 }
 
-export function getAiClient(): AiClientConfig {
-  const geminiKey = process.env.GEMINI_API_KEY;
-  const groqKey = process.env.GROQ_API_KEY;
-
-  if (geminiKey && geminiKey.trim()) {
-    const key = geminiKey.trim();
-    return {
-      provider: "gemini",
-      client: {
-        chat: {
-          completions: {
-            create: async (body: ChatCompletionRequest) => {
-              const { thinking: _thinking, ...rest } = body;
-              return fetchChatCompletion("https://generativelanguage.googleapis.com/v1beta/openai", key, rest);
-            }
-          }
-        }
-      },
-      textModel: "gemini-2.5-flash",
-      visionModel: "gemini-2.5-flash",
-    };
-  }
-
-  if (groqKey && groqKey.trim()) {
-    const key = groqKey.trim();
-    return {
-      provider: "groq",
-      client: {
-        chat: {
-          completions: {
-            create: async (body: ChatCompletionRequest) => {
-              const { thinking: _thinking, ...rest } = body;
-              return fetchChatCompletion("https://api.groq.com/openai/v1", key, rest);
-            }
-          }
-        }
-      },
-      textModel: "llama-3.3-70b-versatile",
-      visionModel: "llama-3.2-90b-vision-preview",
-    };
-  }
-
+function makeClient(baseUrl: string, key: string): AiClient {
   return {
-    provider: "none",
-    client: null,
-    textModel: "",
-    visionModel: "",
+    chat: {
+      completions: {
+        create: async (body: ChatCompletionRequest) => {
+          const { thinking: _thinking, ...rest } = body;
+          return fetchChatCompletion(baseUrl, key, rest);
+        },
+      },
+    },
   };
+}
+
+/**
+ * Resolve an AI client for a given task, using whichever keys are configured:
+ *   - "text"  (assistant chat): prefer Groq (very fast) -> Gemini -> none.
+ *   - "vision" (document verify): prefer Gemini (stronger, more reliable image
+ *     reading) -> Groq Llama-4 Scout (its only remaining multimodal model) -> none.
+ * Keys: GROQ_API_KEY / GEMINI_API_KEY. Models verified available 2026-06.
+ */
+export function getAiClient(task: "text" | "vision" = "text"): AiClientConfig {
+  const geminiKey = process.env.GEMINI_API_KEY?.trim();
+  const groqKey = process.env.GROQ_API_KEY?.trim();
+
+  const gemini = (): AiClientConfig => ({
+    provider: "gemini",
+    client: makeClient("https://generativelanguage.googleapis.com/v1beta/openai", geminiKey!),
+    textModel: "gemini-2.5-flash",
+    visionModel: "gemini-2.5-flash",
+  });
+  const groq = (): AiClientConfig => ({
+    provider: "groq",
+    client: makeClient("https://api.groq.com/openai/v1", groqKey!),
+    textModel: "llama-3.3-70b-versatile",
+    visionModel: "meta-llama/llama-4-scout-17b-16e-instruct",
+  });
+
+  if (task === "vision") {
+    if (geminiKey) return gemini();
+    if (groqKey) return groq();
+  } else {
+    if (groqKey) return groq();
+    if (geminiKey) return gemini();
+  }
+
+  return { provider: "none", client: null, textModel: "", visionModel: "" };
 }
