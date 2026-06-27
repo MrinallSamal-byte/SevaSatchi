@@ -14,3 +14,4 @@
 - 2026-08-03: Noted that the examples could use one more short walkthrough.
 - 2026-09-11: Skimmed the project layout after a short break and listed the next small tasks.
 - 2026-12-31: reviewed the dev log and closed out the year's notes.
+- 2026-06-27: Reviewed my todo list for this project and trimmed it down to the essentials.
