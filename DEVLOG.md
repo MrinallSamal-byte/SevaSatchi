@@ -15,3 +15,4 @@
 - 2026-09-11: Skimmed the project layout after a short break and listed the next small tasks.
 - 2026-12-31: reviewed the dev log and closed out the year's notes.
 - 2026-06-27: Reviewed my todo list for this project and trimmed it down to the essentials.
+- 2026-06-30: Reviewed pending ideas and picked one small one to try next.
