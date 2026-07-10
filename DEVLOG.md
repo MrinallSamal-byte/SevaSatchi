@@ -16,3 +16,4 @@
 - 2026-12-31: reviewed the dev log and closed out the year's notes.
 - 2026-06-27: Reviewed my todo list for this project and trimmed it down to the essentials.
 - 2026-06-30: Reviewed pending ideas and picked one small one to try next.
+- 2026-07-10: Re-checked a detail in the docs and confirmed it is correct.
