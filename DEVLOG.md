@@ -3,3 +3,4 @@
 - 2026-06-23: Looked at how similar small projects structure their docs for ideas.
 - 2026-06-29: Read through the latest notes and trimmed anything already handled.
 - 2026-07-10: Spent a little time reviewing recent changes and checking nothing obvious was missed.
+- 2026-07-11: Checked the notes against the current state of the repo.
