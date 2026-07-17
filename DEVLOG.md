@@ -6,3 +6,4 @@
 - 2026-07-11: Checked the notes against the current state of the repo.
 - 2026-07-14: Light session: read through the code paths I touched last time.
 - 2026-07-15: Flagged a duplicate sentence in the docs for a future tidy-up.
+- 2026-07-17: Small catch-up session: read the latest notes and added one thought.
