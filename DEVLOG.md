@@ -8,3 +8,4 @@
 - 2026-07-15: Flagged a duplicate sentence in the docs for a future tidy-up.
 - 2026-07-17: Small catch-up session: read the latest notes and added one thought.
 - 2026-07-21: Brief session: organised notes and noted what to pick up next.
+- 2026-07-28: Short tidy-up of my personal notes for this repo.
