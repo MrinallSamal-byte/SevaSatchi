@@ -11,3 +11,4 @@
 - 2026-07-28: Short tidy-up of my personal notes for this repo.
 - 2026-07-31: Looked at the file structure again and wrote down a simpler way to describe it.
 - 2026-08-01: Wrote down a short summary of what changed recently for quick reference.
+- 2026-08-03: Noted that the examples could use one more short walkthrough.
